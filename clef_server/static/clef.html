@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE Playground</title>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --panel-2: #f1efea; --line: #e2dfd8; --line-2: #cfcbc2;
+  --ink: #1d1c1a; --ink-2: #57544e; --ink-3: #8a867e;
+  --accent: #c2410c; --accent-soft: #fbe6da; --accent-ink: #ffffff;
+  --good: #15803d; --good-soft: #dcf2e3; --warn: #a16207; --warn-soft: #fbf0cf; --bad: #b91c1c; --bad-soft: #fbe0e0;
+  --bar: #e9e6df; --bar-fill: #3f3d39; --bar-top: #c2410c;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+    --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+    --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+    --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+    --bar: #2d2b28; --bar-fill: #d6d3cd; --bar-top: #fb923c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+  --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+  --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+  --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+  --bar: #2d2b28; --bar-fill: #d6d3cd; --bar-top: #fb923c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+code, pre, .mono { font-family: var(--mono); font-size: 12.5px; }
+
+header {
+  position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(6px); border-bottom: 1px solid var(--line);
+}
+.bar { max-width: 1400px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.brand { font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.brand .clef { font-size: 22px; line-height: 1; color: var(--accent); }
+.brand .core { background: #0a1430; color: #39ff14; font-style: italic; font-weight: 800; font-size: 15px; line-height: 1; letter-spacing: .08em; padding: 6px 9px; border-radius: 6px; }
+.brand small { color: var(--ink-3); font-weight: 450; }
+.spacer { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.dot.ok { background: var(--good); } .dot.wait { background: var(--warn); } .dot.err { background: var(--bad); }
+.meta { color: var(--ink-3); font-size: 12.5px; }
+
+main { max-width: 1400px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.right { position: sticky; top: 64px; }
+@media (max-width: 960px) { .right { position: static; } }
+@media (max-width: 560px) {
+  .opt { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .q .qh { grid-template-columns: minmax(0, 1fr) 96px auto; }
+  #apiKey { width: 100% !important; order: 10; }
+  header { position: static; }
+}
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.card > .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.card > .hd h2 { font-size: 13px; margin: 0; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.card > .bd { padding: 14px; }
+
+textarea, input[type=text], input[type=number], input[type=password], select {
+  width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; outline: none;
+}
+textarea { resize: vertical; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; }
+textarea:focus, input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+
+.btn { border: 1px solid var(--line-2); background: var(--panel); border-radius: 7px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--panel-2); }
+.btn.sm { padding: 3px 8px; font-size: 12.5px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.ghost:hover { background: var(--panel-2); color: var(--ink); }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel); padding: 5px 12px; cursor: pointer; font-size: 13px; }
+.seg button + button { border-left: 1px solid var(--line-2); }
+.seg button.on { background: var(--ink); color: var(--bg); }
+
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.hint { color: var(--ink-3); font-size: 12px; }
+
+/* questions */
+.q { border: 1px solid var(--line); border-radius: 9px; background: var(--panel); margin-bottom: 10px; }
+.q .qh { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto; gap: 8px; padding: 10px; align-items: center; border-bottom: 1px dashed var(--line); }
+.q .qb { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.q input.qid { font-family: var(--mono); font-weight: 600; }
+.opt { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.opt.level { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.opt .idx { font-family: var(--mono); color: var(--ink-3); text-align: center; }
+.tag { font-family: var(--mono); font-size: 11.5px; padding: 1px 6px; border-radius: 4px; background: var(--panel-2); color: var(--ink-2); border: 1px solid var(--line); }
+
+/* images */
+.drop { border: 1.5px dashed var(--line-2); border-radius: 9px; padding: 14px; text-align: center; color: var(--ink-3); cursor: pointer; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.thumb { position: relative; width: 72px; height: 72px; border-radius: 7px; overflow: hidden; border: 1px solid var(--line); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb button { position: absolute; top: 2px; right: 2px; border: 0; border-radius: 50%; width: 20px; height: 20px; line-height: 18px; padding: 0; background: rgba(0,0,0,.65); color: #fff; cursor: pointer; }
+
+/* results */
+.runbar { display: flex; gap: 8px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.timing { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); min-height: 44px; align-items: center; }
+.chip { font-family: var(--mono); font-size: 12px; padding: 2px 8px; border-radius: 5px; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2); }
+.chip b { color: var(--ink); font-weight: 600; }
+.chip.big { font-size: 13px; background: var(--accent-soft); border-color: transparent; }
+.answers { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.empty { color: var(--ink-3); text-align: center; padding: 30px 10px; }
+.ans { border: 1px solid var(--line); border-radius: 9px; padding: 12px; }
+.ans .top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.ans .qn { font-family: var(--mono); font-weight: 650; }
+.ans .verdict { margin-left: auto; font-weight: 650; }
+.prob { display: grid; grid-template-columns: minmax(70px, 34%) minmax(0, 1fr) 58px; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
+.prob .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.prob .lbl .k { font-family: var(--mono); color: var(--ink); }
+.prob .track { height: 10px; background: var(--bar); border-radius: 3px; overflow: hidden; }
+.prob .fill { height: 100%; background: var(--bar-fill); border-radius: 3px; transition: width .25s ease; }
+.prob.win .fill { background: var(--bar-top); }
+.prob .v { font-family: var(--mono); font-size: 12px; text-align: right; color: var(--ink-2); }
+.prob.win .v { color: var(--ink); font-weight: 600; }
+.scale { position: relative; height: 26px; margin: 4px 0 10px; }
+.scale .ln { position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: var(--bar); }
+.scale .tick { position: absolute; top: 7px; width: 2px; height: 12px; background: var(--line-2); transform: translateX(-1px); }
+.scale .mk { position: absolute; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 3px solid var(--panel); box-shadow: 0 0 0 1px var(--accent); transform: translateX(-9px); transition: left .25s ease; }
+.badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; font-weight: 600; }
+.badge.yes { background: var(--good-soft); color: var(--good); } .badge.no { background: var(--bad-soft); color: var(--bad); }
+.err { margin: 14px; padding: 10px 12px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px; }
+
+details.raw > summary { cursor: pointer; padding: 10px 14px; color: var(--ink-2); font-size: 13px; border-top: 1px solid var(--line); list-style: none; display: flex; gap: 8px; align-items: center; }
+details.raw > summary::-webkit-details-marker { display: none; }
+details.raw > summary::before { content: "▸"; color: var(--ink-3); }
+details.raw[open] > summary::before { content: "▾"; }
+pre.code { margin: 0; padding: 12px 14px; background: var(--panel-2); border-top: 1px solid var(--line); overflow: auto; max-height: 360px; white-space: pre; }
+
+.log { max-height: 220px; overflow: auto; font-family: var(--mono); font-size: 12px; padding: 8px 14px; }
+.log div { padding: 2px 0; border-bottom: 1px dotted var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log .out { color: var(--ink-3); } .log .in { color: var(--ink-2); } .log .e { color: var(--bad); }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.stat { background: var(--panel-2); border-radius: 7px; padding: 8px 10px; }
+.stat .k { font-size: 11.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.stat .v { font-family: var(--mono); font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast.on { opacity: 1; }
+</style>
+<script>if (window.self !== window.top) document.documentElement.classList.add("embedded");</script>
+<style>
+/* Inside the console the shell owns the brand, API key, theme and navigation. */
+html.embedded .brand, html.embedded #apiKey, html.embedded .navlink, html.embedded #themeBtn { display: none !important; }
+html.embedded body { background: transparent; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><span class="core">CORE</span> <small id="version"></small></div>
+    <span class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">connecting…</span></span>
+    <span class="meta" id="gpuMeta"></span>
+    <div class="spacer"></div>
+    <div class="seg" id="modeSeg" role="tablist" aria-label="Transport">
+      <button data-mode="rest" class="on">REST</button>
+      <button data-mode="ws">WebSocket</button>
+    </div>
+    <input type="password" id="apiKey" placeholder="API key (optional)" style="width:180px">
+    <a class="btn ghost sm navlink" href="/#lights">Lights</a>
+    <a class="btn ghost sm navlink" href="/docs" target="_blank" rel="noopener">API docs ↗</a>
+    <button class="btn ghost sm" id="themeBtn" title="Toggle light/dark">Theme</button>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <div class="hd">
+        <h2>Context</h2>
+        <span class="hint" id="ctxKind">text</span>
+        <div class="spacer"></div>
+        <select id="preset" style="width:auto">
+          <option value="">Load example…</option>
+          <option value="support">Support ticket triage</option>
+          <option value="invoice">Invoice review (JSON state)</option>
+          <option value="moderation">Comment moderation</option>
+        </select>
+      </div>
+      <div class="bd">
+        <textarea id="context" rows="7" spellcheck="false" placeholder="Any text, or a JSON value (objects/arrays are sent as JSON)."></textarea>
+        <div class="row" style="margin-top:8px">
+          <label class="check"><input type="checkbox" id="parseJson" checked> Send valid JSON as JSON</label>
+          <div class="spacer"></div>
+          <button class="btn sm" id="countBtn">Count tokens</button>
+          <span class="hint mono" id="tokenCount"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="hd">
+        <h2>Questions</h2>
+        <span class="hint" id="qCount"></span>
+        <div class="spacer"></div>
+        <button class="btn sm ghost" id="qJsonBtn">Edit as JSON</button>
+        <button class="btn sm" data-add="noul">+ yes/no</button>
+        <button class="btn sm" data-add="choice">+ choice</button>
+        <button class="btn sm" data-add="score">+ score</button>
+      </div>
+      <div class="bd">
+        <div id="qList"></div>
+        <div id="qJsonWrap" hidden>
+          <textarea id="qJson" rows="16" spellcheck="false"></textarea>
+          <div class="row" style="margin-top:8px"><button class="btn sm primary" id="qJsonApply">Apply JSON</button><span class="hint" id="qJsonErr"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="hd"><h2>Images</h2><span class="hint" id="imgCount"></span></div>
+      <div class="bd">
+        <div class="drop" id="drop">Drop images here, paste, or click to choose<input type="file" id="fileIn" accept="image/*" multiple hidden></div>
+        <div class="row" style="margin-top:8px">
+          <input type="text" id="imgUrl" placeholder="…or an http(s) image URL" style="flex:1">
+          <button class="btn sm" id="imgUrlAdd">Add URL</button>
+        </div>
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="hd"><h2>Settings</h2></div>
+      <div class="bd">
+        <div class="grid2">
+          <label class="f">Yes/no threshold<input type="number" id="sThreshold" min="0" max="1" step="0.05" placeholder="off"></label>
+          <label class="f">Top-k choices<input type="number" id="sTopK" min="1" step="1" placeholder="all"></label>
+          <label class="f">Max context tokens<input type="number" id="sMaxState" min="1" step="1" placeholder="no limit"></label>
+          <label class="f">Precision<input type="number" id="sPrecision" min="0" max="8" step="1" value="4"></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label class="check"><input type="checkbox" id="sProbs" checked> Include probabilities</label>
+          <label class="check"><input type="checkbox" id="sLogits"> Include logits</label>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="col right">
+    <section class="card">
+      <div class="runbar">
+        <button class="btn primary" id="runBtn">Decide <span class="hint" style="color:inherit;opacity:.75">Ctrl+Enter</span></button>
+        <label class="check" id="liveWrap" title="Re-run as you type (WebSocket mode)"><input type="checkbox" id="live"> Live</label>
+        <label class="check" title="Send N identical requests at once to see batching"><span>×</span><input type="number" id="burst" value="1" min="1" max="256" style="width:62px;padding:3px 6px"></label>
+        <div class="spacer"></div>
+        <button class="btn sm ghost" id="curlBtn">Copy curl</button>
+      </div>
+      <div class="timing" id="timing"><span class="hint">Timing appears here after a run.</span></div>
+      <div id="errBox"></div>
+      <div class="answers" id="answers"><div class="empty">Load an example or write some context and questions, then press Decide.</div></div>
+      <details class="raw"><summary>Request</summary><pre class="code" id="reqRaw"></pre></details>
+      <details class="raw"><summary>Response</summary><pre class="code" id="resRaw"></pre></details>
+    </section>
+
+    <section class="card" id="wsCard" hidden>
+      <div class="hd"><h2>WebSocket</h2><span class="hint mono" id="wsState">closed</span><div class="spacer"></div><button class="btn sm" id="wsToggle">Connect</button><button class="btn sm ghost" id="wsClear">Clear</button></div>
+      <div class="log" id="wsLog"></div>
+    </section>
+
+    <section class="card">
+      <div class="hd"><h2>Server</h2><div class="spacer"></div><span class="hint" id="healthAge"></span></div>
+      <div class="bd"><div class="stats" id="stats"></div></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("clef." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("clef." + k, JSON.stringify(v)); } catch {} },
+};
+const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 1800); };
+
+// ---------------------------------------------------------------- presets
+const PRESETS = {
+  support: {
+    context: "Subject: Checkout broken\n\nHi, since about 9am none of our customers can complete checkout. The payment page spins and then shows 'Error 502'. We're losing orders every minute. Our plan is Enterprise. — Dana, Ops lead",
+    questions: {
+      topic: { type: "choice", instructions: "Which team should handle this ticket?", criteria: { billing: "Invoices, refunds, plan changes", technical: "Bugs, errors, outages, integrations", account: "Login, permissions, profile", other: "Anything else" } },
+      outage: { type: "noul", instructions: "Does the customer report that a service is down?" },
+      urgency: { type: "score", instructions: "How urgent is this?", criteria: ["Can wait", "This week", "Today", "Right now"] },
+    },
+  },
+  invoice: {
+    context: { invoice: { vendor: "Acme Corp", number: "INV-20931", total: 1250.0, currency: "USD", due: "2026-09-30", status: "unpaid", lines: [{ item: "Consulting", qty: 10, unit: 125 }] }, today: "2026-10-16" },
+    questions: {
+      status: { type: "choice", instructions: "What is the invoice status?", criteria: { paid: "Invoice is paid.", overdue: "Invoice is past due.", pending: "Sent, not yet due.", draft: "Not sent." } },
+      large: { type: "noul", instructions: "Is the total above 1000 USD?" },
+      math_ok: { type: "noul", instructions: "Do the line items add up to the total?" },
+    },
+  },
+  moderation: {
+    context: "Honestly this is the dumbest product launch I've seen all year, whoever designed the pricing page should be fired. Still bought it though lol",
+    questions: {
+      toxic: { type: "noul", instructions: "Does the comment contain harassment or a personal attack?", criteria: { true: "Attacks or demeans a person", false: "Criticism without attacking a person" } },
+      sentiment: { type: "score", instructions: "Overall sentiment toward the product", criteria: ["Very negative", "Negative", "Mixed", "Positive", "Very positive"] },
+      action: { type: "choice", instructions: "What should moderators do?", criteria: { approve: "Leave it up", review: "Queue for human review", remove: "Remove it" } },
+    },
+  },
+};
+
+// ---------------------------------------------------------------- state
+let questions = store.get("questions", null) || structuredClone(PRESETS.support.questions);
+let images = []; // {src, label}
+let mode = store.get("mode", "rest");
+let last = null;
+
+$("context").value = store.get("context", null) ?? PRESETS.support.context;
+$("apiKey").value = store.get("apiKey", "");
+
+// ---------------------------------------------------------------- theme
+const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme(store.get("theme", null));
+$("themeBtn").onclick = () => {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = document.documentElement.dataset.theme || (dark ? "dark" : "light");
+  const next = cur === "dark" ? "light" : "dark";
+  applyTheme(next); store.set("theme", next);
+};
+
+// ---------------------------------------------------------------- context
+function contextValue() {
+  const raw = $("context").value;
+  if ($("parseJson").checked) {
+    const t = raw.trim();
+    if (t && (t[0] === "{" || t[0] === "[")) { try { return JSON.parse(t); } catch {} }
+  }
+  return raw;
+}
+function updateCtxKind() {
+  const v = contextValue();
+  $("ctxKind").textContent = typeof v === "string" ? `text · ${v.length} chars` : (Array.isArray(v) ? "JSON array" : "JSON object");
+}
+$("context").addEventListener("input", () => { store.set("context", $("context").value); updateCtxKind(); $("tokenCount").textContent = ""; liveKick(); });
+$("parseJson").addEventListener("change", updateCtxKind);
+$("preset").onchange = (e) => {
+  const p = PRESETS[e.target.value]; if (!p) return;
+  $("context").value = typeof p.context === "string" ? p.context : JSON.stringify(p.context, null, 2);
+  questions = structuredClone(p.questions);
+  store.set("context", $("context").value); saveQuestions(); renderQuestions(); updateCtxKind();
+  e.target.value = ""; liveKick();
+};
+
+// ---------------------------------------------------------------- questions editor
+function saveQuestions() { store.set("questions", questions); $("qCount").textContent = `${Object.keys(questions).length} question${Object.keys(questions).length === 1 ? "" : "s"}`; }
+function uniqueId(base) { let i = 1, id = base; while (questions[id]) id = `${base}_${++i}`; return id; }
+function blank(type) {
+  if (type === "choice") return { type, instructions: "", criteria: { option_a: "", option_b: "" } };
+  if (type === "score") return { type, instructions: "", criteria: ["Low", "Medium", "High"] };
+  return { type: "noul", instructions: "" };
+}
+document.querySelectorAll("[data-add]").forEach((b) => b.onclick = () => {
+  const t = b.dataset.add; questions[uniqueId(t === "noul" ? "yes_no" : t)] = blank(t);
+  saveQuestions(); renderQuestions();
+  const inputs = $("qList").querySelectorAll(".q:last-child textarea"); if (inputs[0]) inputs[0].focus();
+});
+
+function renderQuestions() {
+  const list = $("qList"); list.innerHTML = "";
+  for (const [qid, q] of Object.entries(questions)) {
+    const el = document.createElement("div"); el.className = "q";
+    el.innerHTML = `
+      <div class="qh">
+        <input type="text" class="qid" value="${esc(qid)}" aria-label="Question id">
+        <select class="qtype" aria-label="Type">
+          <option value="noul"${q.type === "noul" ? " selected" : ""}>yes / no</option>
+          <option value="choice"${q.type === "choice" ? " selected" : ""}>choice</option>
+          <option value="score"${q.type === "score" ? " selected" : ""}>score</option>
+        </select>
+        <button class="btn sm ghost del" title="Remove question">✕</button>
+      </div>
+      <div class="qb">
+        <textarea class="qinst" rows="1" placeholder="Instructions (the question to ask)">${esc(typeof q.instructions === "string" ? q.instructions : (q.instructions == null ? "" : JSON.stringify(q.instructions)))}</textarea>
+        <div class="crit"></div>
+      </div>`;
+    const crit = el.querySelector(".crit");
+    if (q.type === "choice") {
+      Object.entries(q.criteria || {}).forEach(([k, v]) => crit.appendChild(optRow(k, v, qid)));
+      const add = document.createElement("button"); add.className = "btn sm ghost"; add.textContent = "+ option";
+      add.onclick = () => { let i = Object.keys(q.criteria).length + 1, k; do { k = `option_${i++}`; } while (k in q.criteria); q.criteria[k] = ""; saveQuestions(); renderQuestions(); };
+      crit.appendChild(add);
+    } else if (q.type === "score") {
+      (q.criteria || []).forEach((v, i) => crit.appendChild(levelRow(i, v, qid)));
+      const add = document.createElement("button"); add.className = "btn sm ghost"; add.textContent = "+ level";
+      add.onclick = () => { q.criteria.push(""); saveQuestions(); renderQuestions(); };
+      crit.appendChild(add);
+    } else {
+      const c = q.criteria || {};
+      crit.innerHTML = `<div class="opt"><span class="tag">true</span><input type="text" data-k="true" value="${esc(c.true || "")}" placeholder="optional: what 'true' means"><span></span></div>
+        <div class="opt"><span class="tag">false</span><input type="text" data-k="false" value="${esc(c.false || "")}" placeholder="optional: what 'false' means"><span></span></div>`;
+      crit.querySelectorAll("input").forEach((inp) => inp.oninput = () => {
+        const cc = { ...(questions[qid].criteria || {}) };
+        if (inp.value) cc[inp.dataset.k] = inp.value; else delete cc[inp.dataset.k];
+        if (Object.keys(cc).length) questions[qid].criteria = cc; else delete questions[qid].criteria;
+        saveQuestions(); liveKick();
+      });
+    }
+    const inst = el.querySelector(".qinst");
+    const grow = () => { inst.style.height = "auto"; inst.style.height = inst.scrollHeight + 2 + "px"; };
+    inst.oninput = () => { questions[qid].instructions = inst.value; if (!inst.value) delete questions[qid].instructions; saveQuestions(); grow(); liveKick(); };
+    requestAnimationFrame(grow);
+    el.querySelector(".qid").onchange = (e) => {
+      const nid = e.target.value.trim();
+      if (!nid || (nid !== qid && questions[nid])) { e.target.value = qid; toast(nid ? "That id is already used" : "Id can't be empty"); return; }
+      questions = Object.fromEntries(Object.entries(questions).map(([k, v]) => [k === qid ? nid : k, v]));
+      saveQuestions(); renderQuestions();
+    };
+    el.querySelector(".qtype").onchange = (e) => {
+      const nq = blank(e.target.value); nq.instructions = questions[qid].instructions || ""; questions[qid] = nq;
+      saveQuestions(); renderQuestions();
+    };
+    el.querySelector(".del").onclick = () => { delete questions[qid]; saveQuestions(); renderQuestions(); };
+    list.appendChild(el);
+  }
+  if (!Object.keys(questions).length) list.innerHTML = `<div class="hint" style="padding:6px 0 4px">No questions yet. Add one above.</div>`;
+  saveQuestions();
+}
+function optRow(key, val, qid) {
+  const r = document.createElement("div"); r.className = "opt";
+  r.innerHTML = `<input type="text" class="mono" value="${esc(key)}" aria-label="Option id"><input type="text" value="${esc(val)}" placeholder="description"><button class="btn sm ghost" title="Remove">✕</button>`;
+  const [k, v] = r.querySelectorAll("input");
+  k.onchange = () => {
+    const c = questions[qid].criteria, nk = k.value.trim();
+    if (!nk || (nk !== key && nk in c)) { k.value = key; toast("Option ids must be unique and non-empty"); return; }
+    questions[qid].criteria = Object.fromEntries(Object.entries(c).map(([a, b]) => [a === key ? nk : a, b]));
+    saveQuestions(); renderQuestions();
+  };
+  v.oninput = () => { questions[qid].criteria[key] = v.value; saveQuestions(); liveKick(); };
+  r.querySelector("button").onclick = () => { delete questions[qid].criteria[key]; saveQuestions(); renderQuestions(); };
+  return r;
+}
+function levelRow(i, val, qid) {
+  const r = document.createElement("div"); r.className = "opt level";
+  r.innerHTML = `<span class="idx">${i}</span><input type="text" value="${esc(val)}" placeholder="level description"><button class="btn sm ghost" title="Remove">✕</button>`;
+  r.querySelector("input").oninput = (e) => { questions[qid].criteria[i] = e.target.value; saveQuestions(); liveKick(); };
+  r.querySelector("button").onclick = () => { questions[qid].criteria.splice(i, 1); saveQuestions(); renderQuestions(); };
+  return r;
+}
+$("qJsonBtn").onclick = () => {
+  const open = $("qJsonWrap").hidden;
+  $("qJsonWrap").hidden = !open; $("qList").hidden = open;
+  $("qJsonBtn").textContent = open ? "Back to editor" : "Edit as JSON";
+  if (open) { $("qJson").value = JSON.stringify(questions, null, 2); $("qJsonErr").textContent = ""; }
+};
+$("qJsonApply").onclick = () => {
+  try {
+    const v = JSON.parse($("qJson").value);
+    if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("must be an object of {id: question}");
+    questions = v; saveQuestions(); renderQuestions(); $("qJsonBtn").click(); toast("Questions updated");
+  } catch (e) { $("qJsonErr").textContent = e.message; }
+};
+
+// ---------------------------------------------------------------- images
+function renderThumbs() {
+  const t = $("thumbs"); t.innerHTML = "";
+  images.forEach((img, i) => {
+    const d = document.createElement("div"); d.className = "thumb"; d.title = img.label;
+    d.innerHTML = `<img alt="" src="${esc(img.src)}"><button title="Remove">×</button>`;
+    d.querySelector("button").onclick = () => { images.splice(i, 1); renderThumbs(); };
+    t.appendChild(d);
+  });
+  $("imgCount").textContent = images.length ? `${images.length} attached` : "";
+}
+function addFiles(files) {
+  [...files].filter((f) => f.type.startsWith("image/")).forEach((f) => {
+    const r = new FileReader(); r.onload = () => { images.push({ src: r.result, label: f.name }); renderThumbs(); }; r.readAsDataURL(f);
+  });
+}
+const drop = $("drop");
+drop.onclick = () => $("fileIn").click();
+$("fileIn").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); };
+document.addEventListener("paste", (e) => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { addFiles(fs); toast("Image pasted"); } });
+$("imgUrlAdd").onclick = () => { const u = $("imgUrl").value.trim(); if (!/^https?:\/\//.test(u)) { toast("Enter an http(s) URL"); return; } images.push({ src: u, label: u }); $("imgUrl").value = ""; renderThumbs(); };
+
+// ---------------------------------------------------------------- settings
+const numOrNull = (id) => { const v = $(id).value.trim(); return v === "" ? null : Number(v); };
+function decideSettings() {
+  const s = { include_probabilities: $("sProbs").checked, include_logits: $("sLogits").checked, precision: numOrNull("sPrecision") ?? 4 };
+  const th = numOrNull("sThreshold"), k = numOrNull("sTopK"), ms = numOrNull("sMaxState");
+  if (th !== null) s.threshold = th; if (k !== null) s.top_k = k; if (ms !== null) s.max_state_tokens = ms;
+  return s;
+}
+["sThreshold", "sTopK", "sMaxState", "sPrecision", "sProbs", "sLogits"].forEach((id) => $(id).addEventListener("change", liveKick));
+
+// ---------------------------------------------------------------- transport
+const headers = () => { const h = { "Content-Type": "application/json" }; const k = $("apiKey").value.trim(); if (k) h["X-API-Key"] = k; return h; };
+$("apiKey").addEventListener("change", () => { store.set("apiKey", $("apiKey").value.trim()); if (ws) { ws.close(); } refreshHealth(); });
+
+function buildRequest() {
+  const body = { context: contextValue(), questions, settings: decideSettings() };
+  if (images.length) body.images = images.map((i) => i.src);
+  return body;
+}
+async function rest(path, body) {
+  const res = await fetch(path, { method: body === undefined ? "GET" : "POST", headers: headers(), body: body === undefined ? undefined : JSON.stringify(body) });
+  let data; try { data = await res.json(); } catch { data = { error: { code: "bad_response", message: `HTTP ${res.status}` } }; }
+  return { ok: res.ok, status: res.status, data };
+}
+function errorText(status, data) {
+  if (data?.error) return `${data.error.code}: ${data.error.message}`;
+  if (Array.isArray(data?.detail)) return data.detail.map((d) => `${(d.loc || []).join(".")}: ${d.msg}`).join("\n");
+  if (data?.detail?.message) return `${data.detail.code || status}: ${data.detail.message}`;
+  if (typeof data?.detail === "string") return data.detail;
+  return `HTTP ${status}`;
+}
+
+// WebSocket
+let ws = null, wsSeq = 0; const pending = new Map();
+function wsLog(dir, obj) {
+  const box = $("wsLog"), d = document.createElement("div");
+  const text = typeof obj === "string" ? obj : JSON.stringify(obj);
+  d.className = dir; d.textContent = `${dir === "out" ? "→" : dir === "in" ? "←" : "!"} ${text.length > 400 ? text.slice(0, 400) + "…" : text}`;
+  box.appendChild(d); while (box.children.length > 200) box.firstChild.remove(); box.scrollTop = box.scrollHeight;
+}
+function wsUrl() { const k = $("apiKey").value.trim(); return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/ws${k ? "?api_key=" + encodeURIComponent(k) : ""}`; }
+function wsConnect() {
+  return new Promise((resolve, reject) => {
+    if (ws && ws.readyState === 1) return resolve(ws);
+    ws = new WebSocket(wsUrl()); $("wsState").textContent = "connecting"; $("wsToggle").textContent = "Disconnect";
+    ws.onopen = () => { $("wsState").textContent = "open"; resolve(ws); };
+    ws.onerror = () => { wsLog("e", "socket error"); };
+    ws.onclose = (e) => {
+      $("wsState").textContent = e.code === 4401 ? "closed: unauthorized" : `closed (${e.code})`; $("wsToggle").textContent = "Connect";
+      for (const [, p] of pending) p.reject(new Error(e.code === 4401 ? "unauthorized: check the API key" : "socket closed"));
+      pending.clear(); ws = null; reject(new Error("socket closed"));
+    };
+    ws.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      wsLog(m.type === "error" ? "e" : "in", m);
+      if (m.id != null && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); p.resolve(m); }
+      if (m.type === "status") refreshHealth();
+    };
+  });
+}
+async function wsSend(msg) {
+  await wsConnect();
+  const id = `p${++wsSeq}`; msg.id = id;
+  return new Promise((resolve, reject) => { pending.set(id, { resolve, reject, t0: performance.now() }); ws.send(JSON.stringify(msg)); wsLog("out", msg); });
+}
+$("wsToggle").onclick = () => { if (ws) ws.close(); else wsConnect().catch(() => {}); };
+$("wsClear").onclick = () => { $("wsLog").innerHTML = ""; };
+
+function setMode(m) {
+  mode = m; store.set("mode", m);
+  document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
+  $("wsCard").hidden = m !== "ws"; $("liveWrap").style.display = m === "ws" ? "" : "none";
+  if (m === "ws") wsConnect().catch(() => {}); else { $("live").checked = false; if (ws) ws.close(); }
+}
+document.querySelectorAll("#modeSeg button").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+
+// ---------------------------------------------------------------- run
+let running = false, liveTimer = null;
+function liveKick() { if (mode !== "ws" || !$("live").checked) return; clearTimeout(liveTimer); liveTimer = setTimeout(() => run(true), 250); }
+$("live").addEventListener("change", liveKick);
+
+async function run(quiet) {
+  if (running) { if (quiet) liveKick(); return; }
+  if (!Object.keys(questions).length) { toast("Add at least one question"); return; }
+  running = true; $("runBtn").disabled = true;
+  const body = buildRequest(); const n = Math.max(1, Math.min(256, Number($("burst").value) || 1));
+  $("reqRaw").textContent = JSON.stringify(body, (k, v) => (typeof v === "string" && v.startsWith("data:") && v.length > 120 ? v.slice(0, 80) + "…[base64]" : v), 2);
+  const t0 = performance.now();
+  try {
+    let result, roundtrip, extra = {};
+    if (mode === "ws") {
+      const msgs = await Promise.all(Array.from({ length: n }, () => wsSend({ type: "decide", ...body })));
+      roundtrip = performance.now() - t0;
+      result = msgs[0];
+      const bad = msgs.find((m) => m.type === "error"); if (bad) throw new Error(`${bad.error.code}: ${bad.error.message}`);
+      if (n > 1) extra = { batch: msgs.map((m) => m.timing?.batch_size || 1) };
+    } else if (n > 1) {
+      const r = await rest("/v1/decide/batch", { items: Array.from({ length: n }, (_, i) => ({ ...body, id: `item-${i}` })) });
+      roundtrip = performance.now() - t0;
+      if (!r.ok) throw new Error(errorText(r.status, r.data));
+      const bad = r.data.results.find((x) => x.error); if (bad) throw new Error(`${bad.error.code}: ${bad.error.message}`);
+      result = { model: r.data.model, ...r.data.results[0] };
+      extra = { batch: r.data.results.map((x) => x.timing?.batch_size || 1) };
+    } else {
+      const r = await rest("/v1/decide", body);
+      roundtrip = performance.now() - t0;
+      if (!r.ok) throw new Error(errorText(r.status, r.data));
+      result = r.data;
+    }
+    last = result; $("errBox").innerHTML = "";
+    renderTiming(result, roundtrip, n, extra);
+    renderAnswers(result.answers || {});
+    $("resRaw").textContent = JSON.stringify(result, null, 2);
+  } catch (e) {
+    $("errBox").innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    if (!quiet) toast("Request failed");
+  } finally {
+    running = false; $("runBtn").disabled = false; refreshHealthSoon();
+  }
+}
+$("runBtn").onclick = () => run(false);
+document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(false); } });
+
+function renderTiming(r, roundtrip, n, extra) {
+  const t = r.timing || {}; const chips = [];
+  chips.push(`<span class="chip big">round trip <b>${roundtrip.toFixed(1)} ms</b></span>`);
+  if (t.gpu_ms != null) chips.push(`<span class="chip">gpu <b>${t.gpu_ms}</b> ms</span>`);
+  if (t.encode_ms != null) chips.push(`<span class="chip">encode <b>${t.encode_ms}</b></span>`);
+  if (t.queue_ms != null) chips.push(`<span class="chip">queue <b>${t.queue_ms}</b></span>`);
+  if (t.total_ms != null) chips.push(`<span class="chip">server <b>${t.server_ms ?? t.total_ms}</b> ms</span>`);
+  if (r.usage) chips.push(`<span class="chip">tokens <b>${r.usage.input_tokens}</b></span>`);
+  if (n > 1) {
+    const sizes = extra.batch || []; const maxB = sizes.length ? Math.max(...sizes) : 1;
+    chips.push(`<span class="chip">×${n} · <b>${(roundtrip / n).toFixed(1)}</b> ms each · max batch <b>${maxB}</b></span>`);
+  } else if (t.batch_size > 1) chips.push(`<span class="chip">batched with <b>${t.batch_size - 1}</b> others</span>`);
+  $("timing").innerHTML = chips.join("");
+}
+const pct = (v) => `${(v * 100).toFixed(v >= 0.995 || v < 0.005 ? 0 : 1)}%`;
+function probRows(entries, labels, topKey) {
+  return entries.map(([k, v]) => `
+    <div class="prob${k === topKey ? " win" : ""}">
+      <span class="lbl" title="${esc(labels[k] || k)}"><span class="k">${esc(k)}</span>${labels[k] ? " · " + esc(labels[k]) : ""}</span>
+      <div class="track"><div class="fill" style="width:${(v * 100).toFixed(2)}%"></div></div>
+      <span class="v">${pct(v)}</span>
+    </div>`).join("");
+}
+function renderAnswers(answers) {
+  const box = $("answers"); const parts = [];
+  for (const [qid, a] of Object.entries(answers)) {
+    const q = questions[qid] || {}; const inst = typeof q.instructions === "string" ? q.instructions : "";
+    let head = "", body = "";
+    if (a.type === "noul") {
+      const verdict = a.decision !== undefined ? `<span class="badge ${a.decision ? "yes" : "no"}">${a.decision ? "TRUE" : "FALSE"}</span>` : `<span class="verdict">${a.noul >= 0.5 ? "true" : "false"}</span>`;
+      head = `<span class="tag">yes/no</span>${verdict}`;
+      const crit = { true: q.criteria?.true || "", false: q.criteria?.false || "" };
+      body = probRows([["true", a.noul], ["false", 1 - a.noul]], crit, a.noul >= 0.5 ? "true" : "false");
+    } else if (a.type === "choice") {
+      head = `<span class="tag">choice</span><span class="verdict">${esc(a.choice)} <span class="hint">${pct(a.confidence)}</span></span>`;
+      const probs = a.probabilities || { [a.choice]: a.confidence };
+      body = probRows(Object.entries(probs).sort((x, y) => y[1] - x[1]), q.criteria || {}, a.choice);
+    } else if (a.type === "score") {
+      const n = Object.keys(a.legend || {}).length || (q.criteria || []).length || 1;
+      const max = Math.max(1, n - 1); const left = (a.score / max) * 100;
+      const near = Math.round(a.score); const legend = a.legend || {};
+      head = `<span class="tag">score</span><span class="verdict">${a.score.toFixed(2)} <span class="hint">/ ${max} · ${esc(legend[String(near)] ?? "")}</span></span>`;
+      const ticks = Array.from({ length: n }, (_, i) => `<span class="tick" style="left:${(i / max) * 100}%"></span>`).join("");
+      body = `<div class="scale"><span class="ln"></span>${ticks}<span class="mk" style="left:${left}%"></span></div>`;
+      if (a.probabilities) {
+        const top = Object.entries(a.probabilities).sort((x, y) => y[1] - x[1])[0]?.[0];
+        body += probRows(Object.entries(a.probabilities), legend, top);
+      }
+    }
+    if (a.logits) body += `<div class="hint mono" style="margin-top:6px">logits ${esc(JSON.stringify(a.logits))}</div>`;
+    parts.push(`<div class="ans"><div class="top"><span class="qn">${esc(qid)}</span>${head}</div>${inst ? `<div class="hint" style="margin:-4px 0 8px">${esc(inst)}</div>` : ""}${body}</div>`);
+  }
+  box.innerHTML = parts.join("") || `<div class="empty">No answers returned.</div>`;
+}
+
+// ---------------------------------------------------------------- tokens / curl
+$("countBtn").onclick = async () => {
+  $("tokenCount").textContent = "…";
+  const r = await rest("/v1/count_tokens", { context: contextValue() }).catch((e) => ({ ok: false, data: { error: { code: "network", message: e.message } } }));
+  $("tokenCount").textContent = r.ok ? `${r.data.tokens} tokens` : errorText(r.status, r.data);
+};
+$("curlBtn").onclick = async () => {
+  const body = JSON.stringify(buildRequest());
+  const k = $("apiKey").value.trim();
+  const cmd = `curl -s ${location.origin}/v1/decide -H "Content-Type: application/json"${k ? ` -H "X-API-Key: ${k}"` : ""} -d '${body.replace(/'/g, "'\\''")}'`;
+  try { await navigator.clipboard.writeText(cmd); toast("curl command copied"); } catch { $("reqRaw").textContent = cmd; $("reqRaw").closest("details").open = true; toast("Clipboard blocked; command shown under Request"); }
+};
+
+// ---------------------------------------------------------------- health
+let healthAt = 0, healthTimer = null;
+function refreshHealthSoon() { clearTimeout(healthTimer); healthTimer = setTimeout(refreshHealth, 400); }
+async function refreshHealth() {
+  clearTimeout(healthTimer);
+  try {
+    const r = await rest("/health"); const h = r.data; healthAt = Date.now();
+    $("version").textContent = h.version ? `v${h.version}` : "";
+    const st = h.state || h.status;
+    $("statusDot").className = "dot " + (st === "ready" ? "ok" : st === "error" ? "err" : "wait");
+    $("statusText").textContent = `${h.model || "model"} · ${st === "ready" ? "ready" : st}${h.mock ? " (mock)" : ""}`;
+    $("statusPill").title = h.error || "";
+    const g = h.gpu;
+    $("gpuMeta").textContent = g ? `${g.name} · ${g.memory_used_gb}/${g.memory_total_gb} GB` : (h.device === "mock" ? "no GPU (mock engine)" : "");
+    const s = h.stats || {}; const L = h.limits || {};
+    const items = [
+      ["State", st + (h.error ? ` — ${h.error}` : "")],
+      ["Device", `${h.device || "?"}${h.quantization && h.quantization !== "none" ? " · " + h.quantization : h.dtype ? " · " + h.dtype : ""}`],
+      ["Requests", s.requests ?? 0], ["Errors", s.errors ?? 0],
+      ["Latency p50/p95", s.latency_ms?.p50 != null ? `${s.latency_ms.p50} / ${s.latency_ms.p95} ms` : "–"],
+      ["GPU p50/p95", s.gpu_ms?.p50 != null ? `${s.gpu_ms.p50} / ${s.gpu_ms.p95} ms` : "–"],
+      ["Avg batch", s.avg_batch_size ?? "–"], ["Queue", h.queue_depth ?? 0],
+      ["Model version", h.model_revision ? h.model_revision.slice(0, 12) : (h.mock ? "mock" : "–")], ["Max tokens", L.max_length ?? "–"], ["Load time", h.load_seconds != null ? `${h.load_seconds} s` : "–"],
+      ["Uptime", s.uptime_s != null ? fmtDur(s.uptime_s) : "–"], ["Auth", h.auth_required ? "API key required" : "open"],
+    ];
+    if (h.kernels && Object.keys(h.kernels).length) items.push(["Kernels", Object.entries(h.kernels).map(([k, v]) => `${v ? "✓" : "✗"} ${k.replace(/_/g, "-")}`).join("  ")]);
+    $("stats").innerHTML = items.map(([k, v]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("");
+    healthTimer = setTimeout(refreshHealth, st === "ready" ? 5000 : 1500);
+  } catch {
+    $("statusDot").className = "dot err"; $("statusText").textContent = "server unreachable";
+    healthTimer = setTimeout(refreshHealth, 3000);
+  }
+}
+function fmtDur(s) { s = Math.round(s); if (s < 60) return `${s}s`; if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`; return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`; }
+setInterval(() => { if (healthAt) $("healthAge").textContent = `updated ${Math.round((Date.now() - healthAt) / 1000)}s ago`; }, 1000);
+
+// ---------------------------------------------------------------- boot
+renderQuestions(); renderThumbs(); updateCtxKind(); setMode(mode); refreshHealth();
+
+// ---------------------------------------------------------------- follow the console's key and theme
+window.addEventListener("storage", (e) => {
+  if (e.key === "clef.theme") applyTheme(store.get("theme", null));
+  if (e.key === "clef.apiKey") { $("apiKey").value = store.get("apiKey", ""); $("apiKey").dispatchEvent(new Event("change")); }
+});
+})();
+</script>
+</body>
+</html>

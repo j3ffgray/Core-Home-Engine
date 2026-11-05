@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clef-server"
+version = "0.1.0"
+description = "LAN service host: Clef-Flash decisions, Amaran lights, a multimodal content store, TAPNext++ point tracking, FLUX.2 klein image generation and TRELLIS.2 3D meshes"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "httpx>=0.27",
+  "pillow>=10.0",
+  "websockets>=15",       # Amaran Desktop client
+  "cryptography>=42",     # Amaran v2 request tokens (AES-GCM)
+  "python-multipart>=0.0.9",  # form uploads (content store)
+  "numpy>=1.26",          # content store vectors / search
+  "imageio-ffmpeg>=0.5",  # bundled ffmpeg: video frames and soundtracks for the content store
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+# Install torch first from the CUDA wheel index (scripts/setup.ps1 does this).
+gpu = [
+  "torch>=2.11",
+  "transformers>=5.10.2",
+  "accelerate>=1.0",
+  "safetensors>=0.4",
+  "huggingface_hub>=0.30",
+  "bitsandbytes>=0.45",   # 8-bit / 4-bit loading; has native Windows wheels
+]
+# Content store embeddings: EmbeddingGemma 2 (text, images, audio, video) via sentence-transformers.
+store = [
+  "sentence-transformers[image,audio]>=6.1",
+  "soundfile>=0.12",
+]
+# Point tracking: TAPNext++ (its PyTorch model code is vendored in clef_server/vendor/tapnext).
+# torch and torchvision come from the CUDA wheel index (scripts/setup.ps1 installs them).
+track = [
+  "einops>=0.8",
+]
+# Image generation: FLUX.2 [klein] 4B through diffusers (Flux2KleinPipeline). Uses gpu's transformers,
+# accelerate and bitsandbytes for the 4-bit text encoder.
+image = [
+  "diffusers>=0.42",
+]
+# 3D meshes: nothing here. TRELLIS.2 runs in its own environment (.venv-mesh), made by setup-mesh.cmd.
+# Optional fast kernels for Qwen3.5's linear-attention layers. Without them the model
+# still runs, just on a slower torch path. On Windows, triton comes from triton-windows.
+kernels = [
+  "triton-windows; sys_platform == 'win32'",
+  "triton; sys_platform != 'win32'",
+  "flash-linear-attention",
+]
+
+[project.scripts]
+clef-server = "clef_server.__main__:main"
+clef-download = "clef_server.download:main"
+clef-selftest = "clef_server.selftest:main"
+
+[tool.setuptools]
+packages = ["clef_server", "clef_server.store", "clef_server.track", "clef_server.imagegen", "clef_server.mesh", "clef_server.vendor", "clef_server.vendor.tapnext"]
+
+[tool.setuptools.package-data]
+clef_server = ["static/*", "static/vendor/three/*", "static/vendor/three/addons/*/*", "vendor/tapnext/LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

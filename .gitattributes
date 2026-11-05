@@ -1,0 +1,14 @@
+# Keep Windows scripts with Windows line endings on every checkout (cmd.exe misreads some batch files with
+# Unix ones), let Git normalise everything else, and never touch binary files.
+* text=auto
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh  text eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.glb binary
+*.exe binary
+*.pt binary
+*.safetensors binary

@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE 3D Meshes</title>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --panel-2: #f1efea; --line: #e2dfd8; --line-2: #cfcbc2;
+  --ink: #1d1c1a; --ink-2: #57544e; --ink-3: #8a867e;
+  --accent: #c2410c; --accent-soft: #fbe6da; --accent-ink: #ffffff;
+  --good: #15803d; --good-soft: #dcf2e3; --warn: #a16207; --warn-soft: #fbf0cf; --bad: #b91c1c; --bad-soft: #fbe0e0;
+  --bar: #e9e6df;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+    --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+    --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+    --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+    --bar: #2d2b28;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+  --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+  --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+  --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+  --bar: #2d2b28;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.mono, code { font-family: var(--mono); font-size: 12.5px; }
+a { color: inherit; }
+
+header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1400px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.brand { font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.brand .clef { font-size: 22px; line-height: 1; color: var(--accent); }
+.brand .core { background: #0a1430; color: #39ff14; font-style: italic; font-weight: 800; font-size: 15px; line-height: 1; letter-spacing: .08em; padding: 6px 9px; border-radius: 6px; }
+.brand small { color: var(--ink-3); font-weight: 450; }
+.spacer { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.dot.ok { background: var(--good); } .dot.wait { background: var(--warn); } .dot.err { background: var(--bad); }
+textarea, input[type=text], input[type=number], input[type=password], select { width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; outline: none; }
+textarea { resize: vertical; font-size: 13.5px; line-height: 1.5; }
+textarea:focus, input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.btn { border: 1px solid var(--line-2); background: var(--panel); border-radius: 7px; padding: 6px 12px; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: var(--panel-2); }
+.btn.sm { padding: 3px 9px; font-size: 12.5px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.ghost:hover { background: var(--panel-2); color: var(--ink); }
+.btn:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel); padding: 4px 11px; cursor: pointer; font-size: 12.5px; }
+.seg button + button { border-left: 1px solid var(--line-2); }
+.seg button.on { background: var(--ink); color: var(--bg); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hint { color: var(--ink-3); font-size: 12px; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+main { max-width: 1500px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.card > .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.card > .hd h2 { font-size: 13px; margin: 0; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.card > .bd { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.stat { background: var(--panel-2); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+.stat .k { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.stat .v { font: 600 17px/1.2 var(--mono); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat .v small { font-size: 11.5px; color: var(--ink-3); font-weight: 450; }
+.bars { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bar); }
+.bars i { display: block; height: 100%; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink-3); }
+.legend b { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.drop { border: 1.5px dashed var(--line-2); border-radius: 9px; padding: 12px; text-align: center; color: var(--ink-3); cursor: pointer; font-size: 13px; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.kvs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; font-size: 12.5px; }
+.kvs dt { color: var(--ink-3); } .kvs dd { margin: 0; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.slow { background: var(--warn-soft); color: var(--ink); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
+.err { background: var(--bad-soft); color: var(--bad); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
+.seedrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+.toast.on { opacity: 1; }
+@media (max-width: 980px) { main { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.viewer { position: relative; height: min(62vh, 640px); min-height: 360px; border-radius: 0 0 12px 12px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 35%, var(--panel) 0%, var(--panel-2) 75%); }
+.viewer canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.viewer .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ink-3); padding: 40px; pointer-events: none; }
+.progress { position: absolute; left: 14px; right: 14px; bottom: 14px; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(6px);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ptop { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.pbar { height: 6px; border-radius: 3px; background: var(--bar); overflow: hidden; }
+.pbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .5s ease; }
+.stages { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
+.stages span { padding: 2px 8px; border-radius: 999px; background: var(--panel-2); color: var(--ink-3); }
+.stages span.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.stages span.done { color: var(--good); }
+.imgbox { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--panel-2); border-radius: 9px; padding: 6px; }
+.imgbox img { width: 72px; height: 72px; object-fit: contain; border-radius: 6px; background: repeating-conic-gradient(var(--line) 0 25%, var(--panel) 0 50%) 0 0 / 12px 12px; }
+.imgbox .meta { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
+.imgbox .meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.seen { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 10px; }
+.seen figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.seen img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(var(--panel-2) 0 25%, var(--panel) 0 50%) 0 0 / 16px 16px; border: 1px solid var(--line); }
+.seen figcaption { font-size: 11.5px; color: var(--ink-3); }
+.seen .hint { grid-column: 1 / -1; }
+.hist { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.hi { display: flex; flex-direction: column; gap: 3px; padding: 5px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); cursor: pointer; text-align: left; min-width: 0; }
+.hi:hover { border-color: var(--line-2); background: var(--panel-2); }
+.hi.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.hi img, .hi .ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--panel-2); display: block; }
+.hi .ht { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hi .hs { font: 11px var(--mono); color: var(--ink-3); }
+.hi .hs.failed { color: var(--bad); } .hi .hs.running, .hi .hs.queued { color: var(--warn); }
+label.f .seg { align-self: flex-start; }
+@media (max-width: 980px) { .viewer { height: 56vh; } }
+</style>
+<script>if (window.self !== window.top) document.documentElement.classList.add("embedded");</script>
+<style>
+html.embedded .brand, html.embedded #apiKey, html.embedded .navlink, html.embedded #themeBtn { display: none !important; }
+html.embedded body { background: transparent; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><span class="core">CORE</span> <small>3D meshes</small></div>
+    <span class="pill"><span class="dot" id="connDot"></span><span id="connText">connecting…</span></span>
+    <span class="hint" id="modelMeta"></span>
+    <div class="spacer"></div>
+    <input type="password" id="apiKey" placeholder="CORE API key (optional)" style="width:200px" autocomplete="off">
+    <a class="btn ghost sm navlink" href="/">Console</a>
+    <a class="btn ghost sm navlink" href="/docs#/mesh" target="_blank" rel="noopener">API docs ↗</a>
+    <button class="btn ghost sm" id="themeBtn" title="Toggle light/dark">Theme</button>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <div class="hd"><h2>Input</h2><div class="spacer"></div><span class="hint" id="modeHint"></span></div>
+      <div class="bd">
+        <textarea id="prompt" rows="3" placeholder="Describe one object… or leave this empty and add a picture. (Ctrl+Enter makes it)"></textarea>
+        <div id="imgBox" class="imgbox" hidden><img id="imgThumb" alt=""><div class="meta"><b id="imgName"></b><span class="hint" id="imgInfo"></span></div><button class="btn sm ghost" id="imgClear" title="Remove the picture">Remove</button></div>
+        <div class="drop" id="drop">Drop a picture, paste, or click to choose<input type="file" id="imgIn" accept="image/*" hidden><div class="hint" style="margin-top:4px">A PNG with transparency skips background removal</div></div>
+        <div id="needImage" class="slow" hidden>A prompt is drawn into a picture by <b>Image generation</b> first, and it's switched off. Switch it on in the console, or add a picture.</div>
+        <div class="row">
+          <button class="btn primary" id="goBtn">Make 3D</button>
+          <button class="btn" id="cancelBtn" hidden>Cancel</button>
+          <span class="hint" id="queueHint"></span>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Options</h2></div>
+      <div class="bd">
+        <label class="f">Detail
+          <div class="seg" id="resSeg"><button data-res="512">512 · fast</button><button data-res="1024" class="on">1024</button><button data-res="1536">1536 · slow</button></div>
+        </label>
+        <div class="grid2">
+          <label class="f">Seed
+            <div class="seedrow"><input type="number" id="seed" value="42" min="0"><button class="btn sm" id="diceBtn" title="Random seed">🎲</button></div>
+          </label>
+          <label class="f">Sampler steps
+            <select id="steps"><option value="" selected>model default</option><option>6</option><option>8</option><option>12</option><option>16</option><option>25</option></select>
+          </label>
+        </div>
+        <div class="grid2">
+          <label class="f">Texture
+            <select id="texture"><option value="1024">1024 px</option><option value="2048" selected>2048 px</option><option value="4096">4096 px</option></select>
+          </label>
+          <label class="f">Polygons
+            <select id="decimation"><option value="100000">100k · light</option><option value="250000">250k</option><option value="500000" selected>500k</option><option value="1000000">1M · heavy</option></select>
+          </label>
+        </div>
+        <label class="check" title="Rebuild the surface before baking textures: cleaner topology, slower"><input type="checkbox" id="remesh" checked> Remesh before baking</label>
+        <label class="check" title="Send the prompt to FLUX.2 klein exactly as typed, without the single-object template"><input type="checkbox" id="rawPrompt"> Use my prompt as-is for the picture</label>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Server</h2><div class="spacer"></div><button class="btn sm ghost" id="srvRefresh">Refresh</button></div>
+      <div class="bd"><dl class="kvs" id="srv"><dt>status</dt><dd>–</dd></dl></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <div class="hd"><h2>Model</h2><span class="hint mono" id="outMeta"></span><div class="spacer"></div>
+        <label class="check"><input type="checkbox" id="spin" checked> Spin</label>
+        <label class="check"><input type="checkbox" id="wire"> Wireframe</label>
+        <button class="btn sm ghost" id="resetView">Reset view</button>
+        <a class="btn sm" id="dlBtn" hidden>Download GLB</a></div>
+      <div class="viewer" id="viewer">
+        <canvas id="cv"></canvas>
+        <div class="empty" id="viewEmpty"><span>Your mesh appears here. Describe an object or add a picture, then press <b>Make 3D</b>.</span></div>
+        <div class="progress" id="progress" hidden>
+          <div class="ptop"><b id="pTitle">Working…</b><span class="hint mono" id="pTime"></span></div>
+          <div class="pbar"><i id="pBar"></i></div>
+          <div class="stages" id="pStages"></div>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="bd">
+        <div class="stats">
+          <div class="stat"><div class="k">Time</div><div class="v" id="sTime">–</div></div>
+          <div class="stat"><div class="k">Vertices</div><div class="v" id="sVerts">–</div></div>
+          <div class="stat"><div class="k">Faces</div><div class="v" id="sFaces">–</div></div>
+          <div class="stat"><div class="k">File</div><div class="v" id="sBytes">–</div></div>
+        </div>
+        <div>
+          <div class="bars" id="bars"></div>
+          <div class="legend" style="margin-top:6px" id="legend"></div>
+        </div>
+        <div class="seen" id="seen" hidden>
+          <figure><img id="seenInput" alt=""><figcaption>Picture TRELLIS.2 was given</figcaption></figure>
+          <figure><img id="seenPrepared" alt=""><figcaption>After background removal</figcaption></figure>
+          <div class="hint" id="seenPrompt"></div>
+        </div>
+        <div id="err" class="err" hidden></div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Recent</h2><span class="hint" id="histCount"></span><div class="spacer"></div><button class="btn sm ghost" id="histRefresh">Refresh</button></div>
+      <div class="bd"><div class="hist" id="hist"><div class="hint">No meshes yet.</div></div></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script type="importmap">{ "imports": { "three": "/static/vendor/three/three.module.min.js", "three/addons/": "/static/vendor/three/addons/" } }</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("clef." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("clef." + k, JSON.stringify(v)); } catch {} },
+};
+const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); };
+const fmtS = (ms) => ms == null ? "–" : ms < 10000 ? (ms / 1000).toFixed(1) + " s" : ms < 120000 ? Math.round(ms / 1000) + " s" : (ms / 60000).toFixed(1) + " min";
+const fmtN = (n) => n == null ? "–" : n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : String(n);
+const fmtB = (n) => n == null ? "–" : n >= 1e6 ? `${(n / 1e6).toFixed(1)} <small>MB</small>` : `${Math.round(n / 1e3)} <small>KB</small>`;
+
+// ---------------------------------------------------------------- theme + key
+const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme(store.get("theme", null));
+$("themeBtn").onclick = () => {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = document.documentElement.dataset.theme || (dark ? "dark" : "light");
+  const next = cur === "dark" ? "light" : "dark"; applyTheme(next); store.set("theme", next);
+};
+$("apiKey").value = store.get("apiKey", "");
+$("apiKey").addEventListener("change", () => { store.set("apiKey", $("apiKey").value.trim()); refreshServer(); loadHistory(); });
+window.addEventListener("storage", (e) => {
+  if (e.key === "clef.theme") applyTheme(store.get("theme", null));
+  if (e.key === "clef.apiKey") { $("apiKey").value = store.get("apiKey", ""); refreshServer(); loadHistory(); }
+});
+const key = () => $("apiKey").value.trim();
+const withKey = (url) => key() ? url + (url.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(key()) : url;
+async function api(path, body, method) {
+  const headers = key() ? { "X-API-Key": key() } : {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { method: method || (body === undefined ? "GET" : "POST"), headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error?.message || data.detail?.message || data.detail?.[0]?.msg || `HTTP ${res.status}`); e.status = res.status; throw e; }
+  return data;
+}
+
+// ---------------------------------------------------------------- viewer
+const canvas = $("cv");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
+camera.position.set(1.4, 0.9, 1.8);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.autoRotateSpeed = 1.6;
+const grid = new THREE.GridHelper(2, 20, 0x888888, 0x888888);
+grid.material.transparent = true; grid.material.opacity = 0.18;
+scene.add(grid);
+let model = null, home = null;
+function resize() {
+  const r = $("viewer").getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe($("viewer"));
+resize();
+renderer.setAnimationLoop(() => { controls.autoRotate = $("spin").checked; controls.update(); renderer.render(scene, camera); });
+function frame(obj) {
+  const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  const radius = Math.max(size.x, size.y, size.z) / 2 || 0.5;
+  obj.position.sub(center); obj.position.y += size.y / 2;  // sit on the grid
+  grid.scale.setScalar(radius * 1.6);
+  const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.15;
+  home = { pos: new THREE.Vector3(dist * 0.62, size.y * 0.55 + dist * 0.28, dist * 0.78), target: new THREE.Vector3(0, size.y / 2, 0) };
+  camera.near = dist / 100; camera.far = dist * 100; camera.updateProjectionMatrix();
+  resetView();
+}
+function resetView() { if (!home) return; camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); }
+$("resetView").onclick = resetView;
+function setWire() { model?.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.wireframe = $("wire").checked; }); }); }
+$("wire").onchange = setWire;
+const loader = new GLTFLoader();
+let shownJob = null;
+async function showModel(job) {
+  if (!job?.urls?.["model.glb"]) return;
+  const url = withKey(job.urls["model.glb"]);
+  try {
+    const gltf = await loader.loadAsync(url);
+    if (model) { scene.remove(model); model.traverse((o) => { o.geometry?.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m?.dispose?.()); }); }
+    model = gltf.scene; scene.add(model); frame(model); setWire();
+    $("viewEmpty").hidden = true; shownJob = job.id;
+    const dl = $("dlBtn"); dl.hidden = false; dl.href = withKey(job.urls["model.glb"] + "?download=1"); dl.download = `core-mesh-${job.id}.glb`;
+  } catch (e) { showErr("Couldn't load the GLB: " + e.message); }
+  showDetails(job);
+}
+
+// ---------------------------------------------------------------- input
+let picture = null; // {dataUrl, name, w, h}
+const readDataUrl = (file) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(file); });
+async function setPicture(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  const dataUrl = await readDataUrl(file);
+  const img = new Image(); img.src = dataUrl; await img.decode().catch(() => {});
+  picture = { dataUrl, name: file.name || "pasted image", w: img.naturalWidth, h: img.naturalHeight, alpha: file.type === "image/png" };
+  renderPicture();
+}
+function renderPicture() {
+  $("imgBox").hidden = !picture; $("drop").hidden = !!picture;
+  if (picture) { $("imgThumb").src = picture.dataUrl; $("imgName").textContent = picture.name; $("imgInfo").textContent = `${picture.w}×${picture.h}`; }
+  modeHint();
+}
+$("imgClear").onclick = () => { picture = null; renderPicture(); };
+$("drop").onclick = () => $("imgIn").click();
+$("imgIn").onchange = () => { setPicture($("imgIn").files[0]); $("imgIn").value = ""; };
+$("drop").ondragover = (e) => { e.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over"); setPicture(e.dataTransfer.files[0]); };
+document.addEventListener("paste", (e) => { const f = [...(e.clipboardData?.files || [])][0]; if (f) setPicture(f); });
+let imageService = true;
+function modeHint() {
+  const text = $("prompt").value.trim();
+  $("modeHint").textContent = picture && text ? "klein edits your picture → 3D" : picture ? "picture → 3D" : text ? "text → picture (klein) → 3D" : "";
+  $("needImage").hidden = !(text && !imageService);
+}
+$("prompt").addEventListener("input", () => { modeHint(); store.set("mesh.prompt", $("prompt").value); });
+$("prompt").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } });
+
+// ---------------------------------------------------------------- options
+let res = store.get("mesh.res", "1024");
+function setRes(r) { res = r; store.set("mesh.res", r); document.querySelectorAll("#resSeg button").forEach((b) => b.classList.toggle("on", b.dataset.res === r)); }
+setRes(res);
+$("resSeg").onclick = (e) => { const b = e.target.closest("button[data-res]"); if (b) { e.preventDefault(); setRes(b.dataset.res); } };
+for (const id of ["seed", "steps", "texture", "decimation", "remesh", "rawPrompt"]) {
+  const v = store.get("mesh." + id, null);
+  if (v !== null) { if ($(id).type === "checkbox") $(id).checked = v; else $(id).value = v; }
+  $(id).addEventListener("change", () => store.set("mesh." + id, $(id).type === "checkbox" ? $(id).checked : $(id).value));
+}
+$("prompt").value = store.get("mesh.prompt", "");
+$("diceBtn").onclick = () => { $("seed").value = Math.floor(Math.random() * 2 ** 31); store.set("mesh.seed", $("seed").value); };
+
+// ---------------------------------------------------------------- jobs
+const STAGE_LABELS = { image: "picture", prepare: "background", structure: "structure", shape: "shape", texture: "texture", decode: "decode", export: "bake + export" };
+const STAGE_COLORS = { image_ms: "#845ef7", prepare_ms: "#868e96", structure_ms: "#1c7ed6", shape_ms: "var(--accent)", texture_ms: "#2f9e44", decode_ms: "#d9a400", export_ms: "#c2255c" };
+let current = null, pollTimer = null;
+function showErr(msg) { $("err").textContent = msg; $("err").hidden = !msg; }
+async function go() {
+  const prompt = $("prompt").value.trim();
+  if (!prompt && !picture) { toast("Describe an object or add a picture"); return; }
+  showErr("");
+  const body = { prompt: prompt || null, image: picture?.dataUrl || null, resolution: res, seed: +$("seed").value || 0,
+                 texture_size: +$("texture").value, decimation_target: +$("decimation").value, remesh: $("remesh").checked,
+                 raw_prompt: $("rawPrompt").checked };
+  if ($("steps").value) body.steps = +$("steps").value;
+  $("goBtn").disabled = true;
+  try { const job = await api("/v1/mesh/jobs", body); follow(job); loadHistory(); }
+  catch (e) { showErr(e.message); }
+  finally { $("goBtn").disabled = false; }
+}
+$("goBtn").onclick = go;
+$("cancelBtn").onclick = async () => { if (!current) return; try { await api(`/v1/mesh/jobs/${current.id}/cancel`, {}); toast("Cancelling…"); } catch (e) { showErr(e.message); } };
+function follow(job) { current = job; renderProgress(job); clearTimeout(pollTimer); pollTimer = setTimeout(pollJob, 600); }
+async function pollJob() {
+  if (!current) return;
+  try {
+    const job = await api(`/v1/mesh/jobs/${current.id}`);
+    current = job; renderProgress(job);
+    if (["done", "failed", "cancelled"].includes(job.status)) {
+      current = null; $("progress").hidden = true; $("cancelBtn").hidden = true; $("queueHint").textContent = "";
+      if (job.status === "done") { await showModel(job); toast(`Done in ${fmtS(job.timings?.job_ms)}`); }
+      else { showErr(job.status === "cancelled" ? "Cancelled." : (job.error?.message || "The job failed.")); showDetails(job); }
+      loadHistory(); return;
+    }
+  } catch (e) { if (e.status === 404) { current = null; $("progress").hidden = true; return; } }
+  pollTimer = setTimeout(pollJob, 700);
+}
+function renderProgress(job) {
+  $("progress").hidden = false; $("cancelBtn").hidden = false;
+  const stages = job.mode === "image" ? ["prepare", "structure", "shape", "texture", "decode", "export"] : ["image", "prepare", "structure", "shape", "texture", "decode", "export"];
+  const at = stages.indexOf(job.stage);
+  $("pTitle").textContent = job.status === "queued" ? (job.waiting_for ? `Waiting: ${job.waiting_for}` : `Waiting in the queue${job.queue_position ? " (#" + job.queue_position + ")" : ""}…`) : `${STAGE_LABELS[job.stage] ? "Making the " + STAGE_LABELS[job.stage] : "Starting"}… ${Math.round(100 * (job.progress || 0))}%`;
+  if (job.stage === "image") $("pTitle").textContent = "FLUX.2 klein is drawing the picture…";
+  if (job.stage === "prepare") $("pTitle").textContent = `Removing the background… ${Math.round(100 * (job.progress || 0))}%`;
+  if (job.stage === "export") $("pTitle").textContent = `Baking textures and writing the GLB… ${Math.round(100 * (job.progress || 0))}%`;
+  $("pTime").textContent = job.elapsed_s != null ? fmtS(job.elapsed_s * 1000) : "";
+  $("pBar").style.width = `${(100 * (job.progress || 0)).toFixed(1)}%`;
+  $("pStages").innerHTML = stages.map((s, i) => `<span class="${i < at ? "done" : i === at ? "on" : ""}">${i < at ? "✓ " : ""}${esc(STAGE_LABELS[s])}</span>`).join("");
+  $("queueHint").textContent = job.status === "queued" ? "queued" : "";
+}
+function showDetails(job) {
+  const t = job.timings || {}, st = job.stats || {};
+  $("outMeta").textContent = `${job.id} · ${job.params?.resolution} · seed ${job.params?.seed}`;
+  $("sTime").innerHTML = t.job_ms ? fmtS(t.job_ms).replace(/ (s|min)$/, " <small>$1</small>") : "–";
+  $("sVerts").textContent = fmtN(st.vertices); $("sFaces").textContent = fmtN(st.faces); $("sBytes").innerHTML = fmtB(st.bytes);
+  const parts = Object.keys(STAGE_COLORS).filter((k) => t[k]);
+  const sum = parts.reduce((a, k) => a + t[k], 0) || 1;
+  $("bars").innerHTML = parts.map((k) => `<i style="width:${(100 * t[k] / sum).toFixed(1)}%;background:${STAGE_COLORS[k]}" title="${k.replace("_ms", "")} ${fmtS(t[k])}"></i>`).join("");
+  $("legend").innerHTML = parts.map((k) => `<span><b style="background:${STAGE_COLORS[k]}"></b>${esc(STAGE_LABELS[k.replace("_ms", "")] || k)} ${fmtS(t[k])}</span>`).join("");
+  const u = job.urls || {};
+  $("seen").hidden = !u["input.png"];
+  if (u["input.png"]) $("seenInput").src = withKey(u["input.png"]);
+  $("seenPrepared").parentElement.hidden = !u["prepared.png"];
+  if (u["prepared.png"]) $("seenPrepared").src = withKey(u["prepared.png"]);
+  $("seenPrompt").textContent = job.image_prompt ? `klein drew: “${job.image_prompt}”` : job.prompt ? `Prompt: “${job.prompt}”` : "";
+}
+
+// ---------------------------------------------------------------- history
+async function loadHistory() {
+  try {
+    const { jobs } = await api("/v1/mesh/jobs?limit=30");
+    $("histCount").textContent = jobs.length ? `${jobs.length}` : "";
+    $("hist").innerHTML = jobs.length ? jobs.map((j) => {
+      const thumb = j.urls["input.png"] || j.urls["upload.png"];
+      const label = j.prompt ? esc(j.prompt.slice(0, 60)) : "picture";
+      return `<button class="hi ${j.id === shownJob ? "on" : ""}" data-id="${j.id}" title="${esc(j.prompt || "")}">
+        ${thumb ? `<img src="${withKey(thumb)}" alt="" loading="lazy">` : `<span class="ph"></span>`}
+        <span class="ht">${label}</span><span class="hs ${j.status}">${j.status === "done" ? fmtS(j.timings?.job_ms) : j.status}</span></button>`;
+    }).join("") : `<div class="hint">No meshes yet.</div>`;
+    if (!current) { const live = jobs.find((j) => j.status === "running" || j.status === "queued"); if (live) follow(live); }
+    if (!shownJob && !current) { const last = jobs.find((j) => j.status === "done"); if (last) showModel(last); }
+    return jobs;
+  } catch (e) { if (e.status !== 503) $("hist").innerHTML = `<div class="hint">${esc(e.message)}</div>`; else $("hist").innerHTML = `<div class="hint">The 3D mesh service is switched off.</div>`; }
+}
+$("hist").onclick = async (e) => {
+  const b = e.target.closest(".hi"); if (!b) return;
+  try {
+    const job = await api(`/v1/mesh/jobs/${b.dataset.id}`);
+    document.querySelectorAll(".hi").forEach((x) => x.classList.toggle("on", x === b));
+    if (job.status === "done") { showErr(""); await showModel(job); }
+    else if (job.status === "running" || job.status === "queued") follow(job);
+    else { showDetails(job); showErr(job.error?.message || job.status); }
+    if (job.prompt) { $("prompt").value = job.prompt; modeHint(); }
+    if (job.params?.seed != null) $("seed").value = job.params.seed;
+  } catch (err) { showErr(err.message); }
+};
+$("histRefresh").onclick = loadHistory;
+
+// ---------------------------------------------------------------- server panel
+async function refreshServer() {
+  try {
+    const s = await api("/v1/mesh/status");
+    imageService = !!s.limits?.image_service; modeHint();
+    const st = s.state === "ready" ? (s.running ? "busy" : "ready") : s.state;
+    $("connDot").className = "dot " + (s.state === "ready" ? "ok" : s.state === "error" ? "err" : "wait");
+    $("connText").textContent = s.state === "ready" ? (s.running ? "working" : "ready") : s.state === "loading" ? `loading TRELLIS.2: ${s.load_step || "…"}` : s.state;
+    $("modelMeta").textContent = `${s.model.split("/").pop()}${s.mock ? " · mock worker" : s.low_vram ? " · low-VRAM" : ""}`;
+    const v = s.worker?.versions || {}, m = s.memory || {}, t = s.timings || {};
+    const rows = {
+      state: st + (s.error ? ` (${s.error})` : ""),
+      worker: s.worker?.alive ? `pid ${s.worker.pid}${s.worker.restarts ? ` · ${s.worker.restarts} restarts` : ""}` : "not running",
+      backend: v.torch ? `torch ${v.torch} · CUDA ${v.cuda} · ${v.attention} · ${v.sparse_conv}` : (v.attention || "–"),
+      queue: `${s.queued} waiting` + (s.running ? ` · 1 running` : ""),
+      meshes: `${s.jobs?.done || 0} done · ${s.jobs?.failed || 0} failed`,
+      "per mesh p50": t.job_ms ? fmtS(t.job_ms.p50) : "–",
+      "worker GPU": m.worker_reserved_gb != null ? `${m.worker_reserved_gb} GB held · peak ${m.worker_peak_gb} GB` : "–",
+      GPU: m.gpu ? `${m.gpu} · ${m.gpu_free_gb} GB free of ${m.gpu_total_gb}` : "–",
+      pictures: s.limits?.image_service ? "Image generation is on: prompts work" : "Image generation is off: pictures only",
+    };
+    $("srv").innerHTML = Object.entries(rows).map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join("");
+  } catch (e) {
+    $("connDot").className = "dot err"; $("connText").textContent = e.status === 503 ? "service off" : e.status === 401 ? "API key rejected" : "unreachable";
+    $("srv").innerHTML = `<dt>status</dt><dd>${esc(e.message)}</dd>`;
+  }
+}
+$("srvRefresh").onclick = refreshServer;
+refreshServer(); setInterval(refreshServer, 3000);
+setInterval(() => { if (current?.started) $("pTime").textContent = fmtS((Date.now() / 1000 - current.started) * 1000); }, 500);
+renderPicture();
+loadHistory();
+</script>
+</body>
+</html>

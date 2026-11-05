@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE Point Tracking</title>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --panel-2: #f1efea; --line: #e2dfd8; --line-2: #cfcbc2;
+  --ink: #1d1c1a; --ink-2: #57544e; --ink-3: #8a867e;
+  --accent: #c2410c; --accent-soft: #fbe6da; --accent-ink: #ffffff;
+  --good: #15803d; --good-soft: #dcf2e3; --warn: #a16207; --warn-soft: #fbf0cf; --bad: #b91c1c; --bad-soft: #fbe0e0;
+  --bar: #e9e6df;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+    --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+    --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+    --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+    --bar: #2d2b28;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+  --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+  --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+  --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+  --bar: #2d2b28;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.mono, code { font-family: var(--mono); font-size: 12.5px; }
+a { color: inherit; }
+
+header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1400px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.brand { font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.brand .clef { font-size: 22px; line-height: 1; color: var(--accent); }
+.brand .core { background: #0a1430; color: #39ff14; font-style: italic; font-weight: 800; font-size: 15px; line-height: 1; letter-spacing: .08em; padding: 6px 9px; border-radius: 6px; }
+.brand small { color: var(--ink-3); font-weight: 450; }
+.spacer { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.dot.ok { background: var(--good); } .dot.wait { background: var(--warn); } .dot.err { background: var(--bad); }
+textarea, input[type=text], input[type=number], input[type=password], select { width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; outline: none; }
+textarea { resize: vertical; font-size: 13.5px; line-height: 1.5; }
+textarea:focus, input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.btn { border: 1px solid var(--line-2); background: var(--panel); border-radius: 7px; padding: 6px 12px; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: var(--panel-2); }
+.btn.sm { padding: 3px 9px; font-size: 12.5px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.ghost:hover { background: var(--panel-2); color: var(--ink); }
+.btn:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel); padding: 4px 11px; cursor: pointer; font-size: 12.5px; }
+.seg button + button { border-left: 1px solid var(--line-2); }
+.seg button.on { background: var(--ink); color: var(--bg); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hint { color: var(--ink-3); font-size: 12px; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+main { max-width: 1500px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.card > .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.card > .hd h2 { font-size: 13px; margin: 0; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.card > .bd { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.stage { position: relative; background: #0b0b0a; border-radius: 0 0 12px 12px; aspect-ratio: 4 / 3; overflow: hidden; cursor: crosshair; user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #9a968e; text-align: center; padding: 24px; pointer-events: none; }
+.stage .badge { position: absolute; left: 10px; top: 10px; background: rgba(0,0,0,.6); color: #fff; font: 12px/1.3 var(--mono); padding: 5px 8px; border-radius: 6px; pointer-events: none; white-space: pre; }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--line); }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stat { background: var(--panel-2); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+.stat .k { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.stat .v { font: 600 17px/1.2 var(--mono); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat .v small { font-size: 11.5px; color: var(--ink-3); font-weight: 450; }
+.bars { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bar); }
+.bars i { display: block; height: 100%; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink-3); }
+.legend b { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.plist { display: flex; flex-direction: column; max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.prow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); font: 12px var(--mono); }
+.prow:last-child { border-bottom: 0; }
+.prow .sw { width: 10px; height: 10px; border-radius: 50%; }
+.prow.hidden { opacity: .5; }
+.prow .x { border: 0; background: transparent; cursor: pointer; color: var(--ink-3); padding: 0 4px; font-size: 14px; }
+.prow .x:hover { color: var(--bad); }
+.kvs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; font-size: 12.5px; }
+.kvs dt { color: var(--ink-3); } .kvs dd { margin: 0; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.err { background: var(--bad-soft); color: var(--bad); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+.toast.on { opacity: 1; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+@media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+</style>
+<script>if (window.self !== window.top) document.documentElement.classList.add("embedded");</script>
+<style>
+html.embedded .brand, html.embedded #apiKey, html.embedded .navlink, html.embedded #themeBtn { display: none !important; }
+html.embedded body { background: transparent; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><span class="core">CORE</span> <small>Point tracking</small></div>
+    <span class="pill"><span class="dot" id="connDot"></span><span id="connText">not connected</span></span>
+    <span class="hint" id="modelMeta"></span>
+    <div class="spacer"></div>
+    <input type="password" id="apiKey" placeholder="CORE API key (optional)" style="width:200px" autocomplete="off">
+    <a class="btn ghost sm navlink" href="/">Console</a>
+    <a class="btn ghost sm navlink" href="/docs#/tracking" target="_blank" rel="noopener">API docs ↗</a>
+    <button class="btn ghost sm" id="themeBtn" title="Toggle light/dark">Theme</button>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <div class="hd">
+        <h2>Video</h2>
+        <div class="seg" id="sourceSeg">
+          <button data-src="pattern" class="on">Test pattern</button><button data-src="camera">Camera</button><button data-src="file">Video file</button>
+        </div>
+        <input type="file" id="fileIn" accept="video/*" hidden>
+        <span class="hint" id="srcHint">Click the picture to place points.</span>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="view"></canvas>
+        <div class="empty" id="stageEmpty" hidden></div>
+        <div class="badge" id="badge" hidden></div>
+      </div>
+      <div class="toolbar">
+        <button class="btn primary" id="runBtn">Start tracking</button>
+        <button class="btn" id="pauseBtn" title="Pause or resume the video">Pause video</button>
+        <div class="spacer"></div>
+        <button class="btn sm" id="gridBtn" title="Add a grid of points over the whole frame">Add grid</button>
+        <select id="gridN" style="width:auto"><option value="4">4×4</option><option value="8" selected>8×8</option><option value="16">16×16</option><option value="24">24×24</option><option value="32">32×32</option></select>
+        <button class="btn sm ghost" id="clearBtn">Clear points</button>
+        <label class="check"><input type="checkbox" id="trails" checked> Trails</label>
+      </div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <div class="hd"><h2>Session</h2><span class="hint mono" id="sessionId"></span></div>
+      <div class="bd">
+        <div class="stats">
+          <div class="stat"><div class="k">Tracked</div><div class="v" id="sFps">–</div></div>
+          <div class="stat"><div class="k">Round trip</div><div class="v" id="sRtt">–</div></div>
+          <div class="stat"><div class="k">Model</div><div class="v" id="sGpu">–</div></div>
+          <div class="stat"><div class="k">Skipped</div><div class="v" id="sDrop">–</div></div>
+        </div>
+        <div>
+          <div class="bars" id="bars"></div>
+          <div class="legend" style="margin-top:6px">
+            <span><b style="background:#8a867e"></b>decode</span><span><b style="background:#d9a400"></b>queue</span>
+            <span><b style="background:var(--accent)"></b>model</span><span><b style="background:#3b82f6"></b>network + browser</span>
+          </div>
+        </div>
+        <div id="sessErr" class="err" hidden></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="hd"><h2>Settings</h2><span class="hint">apply on the next start</span></div>
+      <div class="bd">
+        <div class="grid2">
+          <label class="f">Frames sent at
+            <select id="sendSize"><option value="256">256 px</option><option value="384">384 px</option><option value="512" selected>512 px</option><option value="0">full size</option></select>
+          </label>
+          <label class="f">Policy
+            <select id="policy"><option value="latest" selected>latest (live)</option><option value="all">all frames</option></select>
+          </label>
+          <label class="f">Point slots
+            <select id="maxPoints"><option value="16">16</option><option value="64" selected>64</option><option value="256">256</option><option value="1024">1024</option></select>
+          </label>
+          <label class="f">Frames in flight
+            <select id="inflight"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+          </label>
+        </div>
+        <label class="f">JPEG quality <span class="hint" id="qualV">0.8</span><input type="range" id="quality" min="0.4" max="0.95" step="0.05" value="0.8"></label>
+        <label class="f">Visible above <span class="hint" id="thrV">0.5</span><input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.5"></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="hd"><h2>Points</h2><span class="hint" id="pCount">none yet</span></div>
+      <div class="bd"><div class="plist" id="plist"><div class="hint" style="padding:10px">Click the video to add points. Points added while tracking start from the current frame.</div></div></div>
+    </section>
+
+    <section class="card">
+      <div class="hd"><h2>Server</h2><div class="spacer"></div><button class="btn sm ghost" id="srvRefresh">Refresh</button></div>
+      <div class="bd"><dl class="kvs" id="srv"><dt>status</dt><dd>–</dd></dl></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<video id="video" muted playsinline loop hidden></video>
+
+<script>
+(() => {
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("clef." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("clef." + k, JSON.stringify(v)); } catch {} },
+};
+const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2400); };
+
+// ---------------------------------------------------------------- theme + key
+const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme(store.get("theme", null));
+$("themeBtn").onclick = () => {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = document.documentElement.dataset.theme || (dark ? "dark" : "light");
+  const next = cur === "dark" ? "light" : "dark"; applyTheme(next); store.set("theme", next);
+};
+$("apiKey").value = store.get("apiKey", "");
+$("apiKey").addEventListener("change", () => { store.set("apiKey", $("apiKey").value.trim()); refreshServer(); });
+window.addEventListener("storage", (e) => {
+  if (e.key === "clef.theme") applyTheme(store.get("theme", null));
+  if (e.key === "clef.apiKey") $("apiKey").value = store.get("apiKey", "");
+});
+const key = () => $("apiKey").value.trim();
+const withKey = (url) => key() ? url + (url.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(key()) : url;
+const wsUrl = (path) => withKey(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`);
+async function api(path) {
+  const res = await fetch(path, { headers: key() ? { "X-API-Key": key() } : {} });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error?.message || data.detail?.message || `HTTP ${res.status}`);
+  return data;
+}
+
+// ---------------------------------------------------------------- settings (remembered)
+const SETTINGS = ["sendSize", "policy", "maxPoints", "inflight", "quality", "threshold"];
+for (const id of SETTINGS) {
+  const v = store.get("track." + id, null); if (v !== null) $(id).value = v;
+  $(id).addEventListener("change", () => store.set("track." + id, $(id).value));
+}
+const syncLabels = () => { $("qualV").textContent = (+$("quality").value).toFixed(2); $("thrV").textContent = (+$("threshold").value).toFixed(2); };
+$("quality").oninput = syncLabels; $("threshold").oninput = syncLabels; syncLabels();
+
+// ---------------------------------------------------------------- sources
+const video = $("video");
+const view = $("view"), vctx = view.getContext("2d");
+let source = "pattern", srcW = 640, srcH = 480, paused = false, camStream = null;
+
+// The test pattern: textured shapes moving over a slowly panning noise field, drawn every frame.
+const pattern = document.createElement("canvas"); pattern.width = 640; pattern.height = 480;
+const pctx = pattern.getContext("2d");
+const noise = (() => {
+  const c = document.createElement("canvas"); c.width = 1100; c.height = 900;
+  const x = c.getContext("2d"), small = document.createElement("canvas"); small.width = 110; small.height = 90;
+  const sx = small.getContext("2d"), img = sx.createImageData(110, 90);
+  for (let i = 0; i < img.data.length; i += 4) { img.data[i] = 40 + Math.random() * 120; img.data[i + 1] = 60 + Math.random() * 110; img.data[i + 2] = 70 + Math.random() * 120; img.data[i + 3] = 255; }
+  sx.putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(small, 0, 0, 1100, 900);
+  return c;
+})();
+const checker = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d");
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? "#f5f1e6" : "#2b2a28"; x.fillRect(i * 8, j * 8, 8, 8); }
+  return c;
+})();
+let patternT = 0;
+function drawPattern(dt) {
+  if (!paused) patternT += dt;
+  const t = patternT / 1000;
+  pctx.drawImage(noise, -200 - 120 * Math.sin(t * 0.25), -180 - 90 * Math.cos(t * 0.2));
+  const shapes = [
+    { x: 320 + 190 * Math.cos(t * 0.9), y: 240 + 140 * Math.sin(t * 0.9), r: 46, c: "#e8590c" },
+    { x: 140 + 60 * Math.sin(t * 1.7), y: 120 + 40 * Math.cos(t * 1.3), r: 34, c: "#1c7ed6" },
+    { x: 520 - 80 * Math.sin(t * 0.6), y: 360 + 50 * Math.sin(t * 1.1), r: 40, c: "#2f9e44" },
+  ];
+  for (const s of shapes) {
+    pctx.save(); pctx.translate(s.x, s.y); pctx.rotate(t * 0.8);
+    pctx.beginPath(); pctx.arc(0, 0, s.r, 0, Math.PI * 2); pctx.fillStyle = s.c; pctx.fill();
+    pctx.globalAlpha = 0.55; pctx.drawImage(checker, -s.r * 0.7, -s.r * 0.7, s.r * 1.4, s.r * 1.4); pctx.restore();
+  }
+  // a bar that sweeps across and hides whatever is behind it, to show occlusion
+  const bx = ((t * 70) % 900) - 130;
+  pctx.fillStyle = "#151413"; pctx.fillRect(bx, 0, 46, 480);
+}
+
+function currentSource() { return source === "pattern" ? pattern : video; }
+function sourceReady() { return source === "pattern" || (video.readyState >= 2 && video.videoWidth > 0); }
+
+async function setSource(next) {
+  stopCamera();
+  source = next;
+  document.querySelectorAll("#sourceSeg button").forEach((b) => b.classList.toggle("on", b.dataset.src === next));
+  $("stageEmpty").hidden = true;
+  if (next === "pattern") { srcW = 640; srcH = 480; paused = false; }
+  else if (next === "camera") {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showEmpty("The browser only allows the camera on https:// or on this PC itself (localhost).\nOpen the console on the server PC, or use a video file.");
+      return;
+    }
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      video.srcObject = camStream; video.loop = false; await video.play();
+    } catch (e) { showEmpty("Camera unavailable: " + e.message); return; }
+  } else if (next === "file") {
+    $("fileIn").click();
+  }
+  updatePauseBtn();
+}
+function stopCamera() { if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; video.srcObject = null; } }
+function showEmpty(msg) { $("stageEmpty").textContent = msg; $("stageEmpty").hidden = false; }
+$("sourceSeg").onclick = (e) => { const b = e.target.closest("button[data-src]"); if (b) setSource(b.dataset.src); };
+$("fileIn").onchange = async () => {
+  const f = $("fileIn").files[0]; if (!f) { if (source === "file" && !video.src) setSource("pattern"); return; }
+  stopCamera(); video.srcObject = null; video.src = URL.createObjectURL(f); video.loop = true;
+  try { await video.play(); } catch {}
+  paused = false; updatePauseBtn();
+};
+video.addEventListener("loadedmetadata", () => { srcW = video.videoWidth; srcH = video.videoHeight; fitStage(); });
+$("pauseBtn").onclick = () => {
+  paused = !paused;
+  if (source !== "pattern") { if (paused) video.pause(); else video.play().catch(() => {}); }
+  updatePauseBtn();
+};
+function updatePauseBtn() { $("pauseBtn").textContent = paused ? "Resume video" : "Pause video"; }
+
+function fitStage() { $("stage").style.aspectRatio = `${srcW} / ${srcH}`; }
+fitStage();
+
+// ---------------------------------------------------------------- points
+const COLORS = ["#ff6b35", "#4dabf7", "#51cf66", "#fcc419", "#e64980", "#20c997", "#845ef7", "#ff922b", "#94d82d", "#22b8cf", "#f06595", "#ffd43b"];
+const points = new Map();   // id -> {id, x, y (0..1), visible, score, color, trail: [[x, y]], live}
+let nextPoint = 1;
+function newPoint(nx, ny) {
+  const id = "p" + nextPoint++;
+  const p = { id, x: nx, y: ny, visible: true, score: null, color: COLORS[(nextPoint - 2) % COLORS.length], trail: [], live: false };
+  points.set(id, p); return p;
+}
+function addPoints(list) {
+  const added = list.map(([x, y]) => newPoint(x, y));
+  if (session) session.used += added.length;
+  if (session && ws?.readyState === 1) send({ type: "points.add", normalized: true, points: added.map((p) => ({ id: p.id, x: p.x, y: p.y })) });
+  renderPoints();
+}
+$("stage").addEventListener("click", (e) => {
+  if (session && session.used >= session.capacity) { toast(`All ${session.capacity} point slots are used; stop and start again with more`); return; }
+  const r = view.getBoundingClientRect();
+  addPoints([[(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]]);
+});
+$("gridBtn").onclick = () => {
+  const n = +$("gridN").value, list = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) list.push([(i + 0.5) / n, (j + 0.5) / n]);
+  if (session) {
+    const free = session.capacity - session.used;
+    if (list.length > free) { toast(`Only ${free} free point slots in this session; stop and start again with more`); return; }
+  } else if (list.length + points.size > +$("maxPoints").value) {
+    const bigger = [16, 64, 256, 1024].find((b) => b >= list.length + points.size);
+    if (!bigger) { toast("That's more than 1024 points"); return; }
+    $("maxPoints").value = bigger; store.set("track.maxPoints", String(bigger));
+  }
+  addPoints(list);
+};
+$("clearBtn").onclick = () => {
+  if (session && points.size) send({ type: "points.remove", ids: [...points.keys()] });
+  points.clear(); renderPoints();
+};
+function renderPoints() {
+  $("pCount").textContent = points.size ? `${points.size} point${points.size === 1 ? "" : "s"}` + (session ? ` · ${session.capacity} slots` : "") : "none yet";
+  if (!points.size) { $("plist").innerHTML = `<div class="hint" style="padding:10px">Click the video to add points. Points added while tracking start from the current frame.</div>`; return; }
+  const shown = [...points.values()].slice(0, 200);
+  $("plist").innerHTML = shown.map((p) => `<div class="prow${p.visible ? "" : " hidden"}"><span class="sw" style="background:${p.color}"></span>
+    <span>${esc(p.id)} ${Math.round(p.x * srcW)},${Math.round(p.y * srcH)}</span><span>${p.score == null ? (p.live ? "" : "waiting") : (p.visible ? "seen " : "hidden ") + p.score.toFixed(2)}</span>
+    <button class="x" data-rm="${esc(p.id)}" title="Remove">×</button></div>`).join("") + (points.size > 200 ? `<div class="hint" style="padding:6px 8px">…and ${points.size - 200} more</div>` : "");
+}
+$("plist").onclick = (e) => {
+  const b = e.target.closest("[data-rm]"); if (!b) return;
+  const id = b.dataset.rm; points.delete(id);
+  if (session) send({ type: "points.remove", ids: [id] });
+  renderPoints();
+};
+let listDirty = false;
+setInterval(() => { if (listDirty) { listDirty = false; renderPoints(); } }, 300);
+
+// ---------------------------------------------------------------- connection
+let ws = null, session = null, running = false, inflight = 0, sent = 0;
+const sendTimes = new Map();
+const rtts = [], serverT = { decode: [], queue: [], gpu: [], total: [] }, results = [];
+let dropTotal = 0, lastError = null;
+
+function setConn(state, text) { $("connDot").className = "dot " + state; $("connText").textContent = text; }
+function send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+function connect() {
+  return new Promise((resolve, reject) => {
+    if (ws && ws.readyState <= 1) { resolve(); return; }
+    setConn("wait", "connecting…");
+    ws = new WebSocket(wsUrl("/v1/track/ws"));
+    ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === "ready") {
+        $("modelMeta").textContent = `${m.model} · ${m.input_px}px${m.mock ? " · mock model" : ""}`;
+        setConn(m.state === "ready" ? "ok" : "wait", m.state === "ready" ? "connected" : "model " + m.state);
+        resolve();
+      } else onMessage(m);
+    };
+    ws.onerror = () => { setConn("err", "connection failed"); reject(new Error("could not connect")); };
+    ws.onclose = (e) => {
+      setConn("err", e.code === 4401 ? "API key rejected" : e.reason || "disconnected");
+      if (running) stopRun("disconnected");
+      ws = null; session = null;
+    };
+  });
+}
+
+function onMessage(m) {
+  if (m.type === "started") {
+    session = { id: m.session_id, capacity: m.capacity, policy: m.policy, used: m.points.length };
+    $("sessionId").textContent = m.session_id; renderPoints();
+  } else if (m.type === "tracks") {
+    inflight = Math.max(0, inflight - 1 - (m.dropped || 0));
+    dropTotal += m.dropped || 0;
+    const t0 = sendTimes.get(m.seq); sendTimes.delete(m.seq);
+    for (const k of [...sendTimes.keys()]) if (k < m.seq) sendTimes.delete(k);
+    const now = performance.now();
+    if (t0 != null) push(rtts, now - t0);
+    for (const k of ["decode", "queue", "gpu", "total"]) push(serverT[k], m.timing[k + "_ms"]);
+    results.push(now); while (results.length && now - results[0] > 3000) results.shift();
+    for (const r of m.points) {
+      const p = points.get(r.id); if (!p) continue;
+      p.x = r.x / m.width; p.y = r.y / m.height; p.visible = r.visible; p.score = r.score; p.live = true;
+      p.trail.push([p.x, p.y, r.visible]); if (p.trail.length > 40) p.trail.shift();
+    }
+    lastBatch = m.batch; listDirty = true;
+  } else if (m.type === "dropped") {
+    inflight = Math.max(0, inflight - 1); dropTotal++;
+  } else if (m.type === "points.added") {
+    for (const id of m.ids) { const p = points.get(id); if (p) p.live = true; }
+  } else if (m.type === "error") {
+    lastError = m.error?.message || "error"; $("sessErr").textContent = lastError; $("sessErr").hidden = false;
+    if (m.seq != null) inflight = Math.max(0, inflight - 1);
+    if (m.error?.code === "model_not_ready" || m.error?.code === "too_many_sessions") stopRun();
+  } else if (m.type === "stopped") {
+    if (running && m.reason !== "restarted") stopRun(m.reason);
+  }
+}
+const push = (arr, v) => { arr.push(v); if (arr.length > 60) arr.shift(); };
+const med = (arr) => { if (!arr.length) return null; const s = [...arr].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+let lastBatch = 1;
+
+async function startRun() {
+  try { await connect(); } catch (e) { toast(e.message); return; }
+  $("sessErr").hidden = true;
+  for (const p of points.values()) { p.trail = []; p.score = null; p.live = false; }
+  inflight = 0; sent = 0; sendTimes.clear(); dropTotal = 0; rtts.length = 0; results.length = 0;
+  for (const k in serverT) serverT[k].length = 0;
+  const pts = [...points.values()].map((p) => ({ id: p.id, x: p.x, y: p.y }));
+  send({ type: "start", normalized: true, points: pts, max_points: Math.max(+$("maxPoints").value, pts.length),
+         policy: $("policy").value, threshold: +$("threshold").value });
+  running = true; $("runBtn").textContent = "Stop"; $("runBtn").classList.remove("primary");
+}
+function stopRun(reason) {
+  running = false; $("runBtn").textContent = "Start tracking"; $("runBtn").classList.add("primary");
+  if (session) send({ type: "stop" });
+  session = null; $("sessionId").textContent = reason ? `(${reason})` : "";
+}
+$("runBtn").onclick = () => running ? stopRun() : startRun();
+
+// ---------------------------------------------------------------- capture + send
+const cap = document.createElement("canvas"), cctx = cap.getContext("2d");
+let capturing = false;
+function maybeSend() {
+  if (!running || !session || capturing || ws?.readyState !== 1 || !sourceReady()) return;
+  if (inflight >= +$("inflight").value) return;
+  if (paused && $("policy").value === "all") return;
+  const size = +$("sendSize").value;
+  const scale = size ? Math.min(1, size / Math.max(srcW, srcH)) : 1;
+  const w = Math.max(16, Math.round(srcW * scale)), h = Math.max(16, Math.round(srcH * scale));
+  if (cap.width !== w || cap.height !== h) { cap.width = w; cap.height = h; }
+  cctx.drawImage(currentSource(), 0, 0, w, h);
+  capturing = true;
+  cap.toBlob((blob) => {
+    capturing = false;
+    if (!blob || !running || ws?.readyState !== 1) return;
+    sendTimes.set(sent++, performance.now()); inflight++;
+    ws.send(blob);
+  }, "image/jpeg", +$("quality").value);
+}
+
+// ---------------------------------------------------------------- draw loop
+let lastT = performance.now();
+function fitCanvas() {
+  const r = view.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
+}
+function frame(now) {
+  const dt = Math.min(100, now - lastT); lastT = now;
+  if (source === "pattern") drawPattern(dt);
+  fitCanvas();
+  const W = view.width, H = view.height;
+  vctx.fillStyle = "#0b0b0a"; vctx.fillRect(0, 0, W, H);
+  if (sourceReady()) vctx.drawImage(currentSource(), 0, 0, W, H);
+  const dpr = window.devicePixelRatio || 1, trails = $("trails").checked;
+  for (const p of points.values()) {
+    if (trails && p.trail.length > 1) {
+      vctx.beginPath(); vctx.strokeStyle = p.color; vctx.globalAlpha = 0.55; vctx.lineWidth = 1.5 * dpr;
+      p.trail.forEach(([x, y], i) => i ? vctx.lineTo(x * W, y * H) : vctx.moveTo(x * W, y * H)); vctx.stroke(); vctx.globalAlpha = 1;
+    }
+    const x = p.x * W, y = p.y * H, r = (points.size > 100 ? 3 : 5) * dpr;
+    vctx.beginPath(); vctx.arc(x, y, r, 0, Math.PI * 2);
+    if (p.visible) { vctx.fillStyle = p.color; vctx.fill(); vctx.lineWidth = 1.5 * dpr; vctx.strokeStyle = "#000"; vctx.stroke(); }
+    else { vctx.lineWidth = 2 * dpr; vctx.strokeStyle = p.color; vctx.setLineDash([3 * dpr, 3 * dpr]); vctx.stroke(); vctx.setLineDash([]); }
+    if (!p.live && running) { vctx.beginPath(); vctx.arc(x, y, r + 4 * dpr, 0, Math.PI * 2); vctx.strokeStyle = "#fff"; vctx.lineWidth = 1 * dpr; vctx.stroke(); }
+  }
+  maybeSend();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------------------------------------------------------------- stats
+setInterval(() => {
+  const now = performance.now();
+  while (results.length && now - results[0] > 3000) results.shift();
+  const fps = results.length > 1 ? (results.length - 1) / ((results[results.length - 1] - results[0]) / 1000) : 0;
+  const rtt = med(rtts), dec = med(serverT.decode), q = med(serverT.queue), gpu = med(serverT.gpu), tot = med(serverT.total);
+  $("sFps").innerHTML = running ? `${fps.toFixed(1)} <small>fps</small>` : "–";
+  $("sRtt").innerHTML = rtt != null && running ? `${rtt.toFixed(0)} <small>ms</small>` : "–";
+  $("sGpu").innerHTML = gpu != null && running ? `${gpu.toFixed(1)} <small>ms · batch ${lastBatch}</small>` : "–";
+  $("sDrop").innerHTML = running ? `${dropTotal} <small>frames</small>` : "–";
+  if (rtt != null && running) {
+    const net = Math.max(0, rtt - (tot || 0)), sum = (dec || 0) + (q || 0) + (gpu || 0) + net || 1;
+    const seg = (v, c) => `<i style="width:${(100 * (v || 0) / sum).toFixed(1)}%;background:${c}" title="${(v || 0).toFixed(1)} ms"></i>`;
+    $("bars").innerHTML = seg(dec, "#8a867e") + seg(q, "#d9a400") + seg(gpu, "var(--accent)") + seg(net, "#3b82f6");
+  }
+  const b = $("badge");
+  if (running && session) {
+    b.hidden = false;
+    b.textContent = `${fps.toFixed(1)} fps · ${rtt != null ? rtt.toFixed(0) : "–"} ms\n${[...points.values()].filter((p) => p.live && p.visible).length}/${points.size} visible`;
+  } else b.hidden = true;
+}, 250);
+
+// ---------------------------------------------------------------- server panel
+async function refreshServer() {
+  try {
+    const s = await api("/v1/track/status");
+    const m = s.memory || {};
+    const rows = {
+      state: s.state + (s.error ? ` (${s.error})` : ""), model: `${s.model} · ${s.input_px}px · ${s.precision || "mock"}`,
+      sessions: `${s.sessions} of ${s.max_sessions}`, "avg batch": s.avg_batch ?? "–",
+      "model time": s.forward?.per_frame_ms ? `${s.forward.per_frame_ms.p50} ms/frame (p50), ${s.forward.per_frame_ms.p95} p95` : "–",
+      weights: m.weights_gb != null ? m.weights_gb + " GB" : "–", "session state": m.session_state_gb != null ? m.session_state_gb + " GB" : "–",
+      GPU: m.gpu ? `${m.gpu} · ${m.gpu_free_gb} GB free of ${m.gpu_total_gb}` : "–",
+    };
+    $("srv").innerHTML = Object.entries(rows).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  } catch (e) { $("srv").innerHTML = `<dt>status</dt><dd>${esc(e.message)}</dd>`; }
+}
+$("srvRefresh").onclick = refreshServer;
+refreshServer(); setInterval(refreshServer, 4000);
+connect().catch(() => {});
+})();
+</script>
+</body>
+</html>

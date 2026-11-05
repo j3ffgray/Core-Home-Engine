@@ -1,0 +1,34 @@
+# What stays out of the GitHub repository. Everything listed here is either secret, personal, or
+# made again on each PC by the setup scripts (setup.cmd, setup-mesh.cmd) or while CORE runs.
+
+# Secrets and per-PC settings: each PC copies .env.example to .env (setup.cmd does it) and fills it in
+.env
+
+# Python environments and build leftovers (setup.cmd and setup-mesh.cmd make these)
+.venv/
+.venv-mesh/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+/build/
+/dist/
+
+# Big downloads and runtime data: model weights (tens of GB), the content store, mesh jobs, logs
+models/
+data/
+logs/
+
+# Downloaded or built on each PC: WinSW for the Windows service, TRELLIS.2 and its CUDA extensions
+tools/
+extern/
+node_modules/
+
+# Local-only folders: old copies of files, third-party reference code, editor/assistant settings
+backup/
+reference/
+.claude/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

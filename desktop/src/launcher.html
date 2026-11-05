@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE</title>
+<style>
+:root {
+  --navy: #0a1430; --navy-2: #101c40; --navy-3: #16244f; --line: #1f2e5e;
+  --neon: #39ff14; --neon-dim: rgba(57, 255, 20, .38); --neon-soft: rgba(57, 255, 20, .1);
+  --ink: #e6ebf7; --ink-2: #a3aecb; --ink-3: #6f7ca0; --bad: #ff6b6b;
+  --sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--navy); color: var(--ink); font: 14px/1.5 var(--sans); display: flex; flex-direction: column; }
+.top { flex: none; height: 54px; display: flex; align-items: center; padding: 0 18px; border-bottom: 1px solid var(--line); }
+.mark { color: var(--neon); font: italic 800 25px/1 var(--sans); letter-spacing: .08em; }
+main { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.panel { width: 100%; max-width: 640px; }
+h1 { margin: 0 0 6px; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+h1.bad { color: var(--bad); }
+.detail { margin: 0 0 18px; color: var(--ink-2); overflow-wrap: anywhere; }
+.track { height: 3px; border-radius: 3px; background: var(--navy-3); overflow: hidden; margin-bottom: 18px; }
+.track i { display: block; height: 100%; width: 30%; background: var(--neon); border-radius: 3px; animation: slide 1.3s ease-in-out infinite; }
+@keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .track i { animation: none; width: 100%; opacity: .5; } }
+.log { background: #060d22; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 12px/1.55 var(--mono); color: var(--ink-2);
+  max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 18px; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; }
+button { font: inherit; cursor: pointer; height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--neon-dim); background: transparent; color: var(--neon); font-weight: 600; }
+button:hover { background: var(--neon-soft); border-color: var(--neon); }
+button.solid { background: var(--neon); color: var(--navy); border-color: var(--neon); }
+button.solid:hover { background: #5bff3d; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
+.choices { display: grid; gap: 12px; margin-top: 4px; }
+.choice { border: 1px solid var(--line); background: var(--navy-2); border-radius: 12px; padding: 16px; }
+.choice h2 { margin: 0 0 4px; font-size: 15px; }
+.choice p { margin: 0 0 12px; color: var(--ink-2); font-size: 13px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+input { flex: 1; min-width: 200px; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: #060d22; color: var(--ink); font: 13px var(--mono); }
+.err { color: var(--bad); font-size: 13px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="top"><span class="mark">CORE</span></div>
+<main>
+  <div class="panel" id="boot">
+    <h1 id="bTitle">Starting…</h1>
+    <p class="detail" id="bDetail"></p>
+    <div class="track"><i></i></div>
+    <div class="log" id="bLog" hidden></div>
+  </div>
+
+  <div class="panel" id="error" hidden>
+    <h1 class="bad" id="eTitle"></h1>
+    <p class="detail" id="eDetail"></p>
+    <div class="log" id="eLog" hidden></div>
+    <div class="acts" id="eActs"></div>
+  </div>
+
+  <div class="panel" id="setup" hidden>
+    <h1>Where is CORE?</h1>
+    <p class="detail" id="sReason">Choose the CORE folder on this computer, or connect to CORE running on another computer.</p>
+    <div class="choices">
+      <div class="choice">
+        <h2>On this computer</h2>
+        <p>The folder that holds the CORE server (it contains <span style="font-family:var(--mono)">clef_server</span> and <span style="font-family:var(--mono)">.venv</span>). The app starts and stops the server for you.</p>
+        <button class="solid" id="sFolder">Choose CORE folder…</button>
+        <div class="err" id="sFolderErr" hidden></div>
+      </div>
+      <div class="choice">
+        <h2>On another computer</h2>
+        <p>The address of a CORE server on your network, for example the GPU PC. That server keeps running when you close the app.</p>
+        <form class="row" id="sForm">
+          <input id="sUrl" placeholder="192.168.1.40:8080" autocomplete="off" spellcheck="false" aria-label="Server address">
+          <button type="submit" id="sConnect">Connect</button>
+        </form>
+        <div class="err" id="sUrlErr" hidden></div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="launcher.js"></script>
+</body>
+</html>
