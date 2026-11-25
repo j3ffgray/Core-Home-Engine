@@ -78,15 +78,48 @@ class Cancelled(WorkerError):
     code = "cancelled"
 
 
+def exception_chain(exc: BaseException) -> list[BaseException]:
+    """The exception and everything it was raised from or while handling, outermost first."""
+    chain, seen = [], set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        chain.append(exc)
+        exc = exc.__cause__ or exc.__context__
+    return chain
+
+
+def out_of_system_memory(exc: BaseException) -> bool:
+    """Windows' "paging file is too small" (1455) / "not enough memory" (8), or Python's MemoryError, anywhere in the chain."""
+    for e in exception_chain(exc):
+        if isinstance(e, MemoryError) or getattr(e, "winerror", None) in (8, 1455):
+            return True
+        t = str(e).lower()
+        if "paging file is too small" in t or "os error 1455" in t or "not enough memory resources" in t:
+            return True
+    return False
+
+
 def friendly_error(exc: BaseException) -> str:
     """Turn the usual setup problems into a sentence that says what to do."""
+    if out_of_system_memory(exc):
+        # Look at the whole chain: TRELLIS.2 retries a failed model load under another name, so the error that
+        # surfaces is a meaningless 404 and the real one (Windows out of memory) is underneath it.
+        return ("Windows ran out of memory while loading TRELLIS.2 (\"the paging file is too small\", os error 1455). "
+                "In low-VRAM mode TRELLIS.2 keeps its models in system RAM, so loading needs a lot of RAM plus page "
+                "file at once. Close other big programs (other AI tools, browsers with many tabs), or let Windows grow "
+                "its page file: Settings > System > About > Advanced system settings > Performance: Settings > "
+                "Advanced > Virtual memory: Change, tick \"Automatically manage paging file size\" (or give the system "
+                "drive a custom size of at least 32 GB), and restart Windows. Then switch 3D meshes off and on.")
     text = f"{type(exc).__name__}: {exc}"
     if isinstance(exc, ImportError):
         name = getattr(exc, "name", None) or str(exc)
         return (f"TRELLIS.2 isn't fully installed in the worker's environment ({text}). "
                 f"Run setup-mesh.cmd, or check CLEF_MESH_PYTHON and CLEF_MESH_TRELLIS_DIR. Missing: {name}")
     lowered = text.lower()
-    if "gated" in lowered or "401" in lowered or "403" in lowered or "access to model" in lowered:
+    # Only a real refusal: Hugging Face's "Repository Not Found" text also says "private or gated repo" as a hint.
+    gated = ("you are trying to access a gated repo" in lowered or "access to model" in lowered
+             or "401 client error" in lowered or "403 client error" in lowered)
+    if gated and "repositorynotfounderror" not in lowered.replace(" ", ""):
         import re
 
         repos = re.findall(r"huggingface\.co/(?!api/)([\w.-]+/[\w.-]*[\w-])", text)  # not a sentence's final "."

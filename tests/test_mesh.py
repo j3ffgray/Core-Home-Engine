@@ -464,3 +464,24 @@ def test_a_gpu_failure_explains_itself_and_restarts_the_worker_clean():
             time.sleep(0.1)
         w = d["details"]["worker"]
         assert d["health"] == "ok" and w["fresh_starts_after_gpu_errors"] == 1 and w["restarts"] == 0, d
+
+
+def test_windows_out_of_memory_is_named_even_under_trellis_retry():
+    """TRELLIS.2 retries a failed model load under another name, so a 404 can hide "paging file is too small"."""
+    from clef_server.mesh.worker import friendly_error
+
+    class RepositoryNotFoundError(OSError):
+        pass
+
+    try:
+        try:
+            raise OSError("The paging file is too small for this operation to complete. (os error 1455)")
+        except OSError:
+            raise RepositoryNotFoundError("404 Client Error. Repository Not Found for url: https://huggingface.co/ckpts/x/"
+                                          "resolve/main/.json. If you are trying to access a private or gated repo, ...")
+    except OSError as exc:
+        message = friendly_error(exc)
+    assert "Windows ran out of memory" in message and "page file" in message and "gated" not in message
+
+    plain = RepositoryNotFoundError("404 Client Error. Repository Not Found. If you are trying to access a private or gated repo")
+    assert "access to" not in friendly_error(plain)  # a real 404 isn't reported as a missing licence
