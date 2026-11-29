@@ -1,0 +1,24 @@
+{
+  "_comment": "Where CORE keeps downloads, caches and temp files: all under <project>/.cache so nothing lands on another drive. Paths are relative to cacheRoot. Read by scripts/local-env.ps1, chs_server/localenv.py, scripts/localenv.js and scripts/clean.js. Set CHS_PROJECT_LOCAL=false to turn it off.",
+  "cacheRoot": ".cache",
+  "runtime": {
+    "TORCH_HOME": "torch",
+    "TRITON_CACHE_DIR": "triton",
+    "TORCHINDUCTOR_CACHE_DIR": "torchinductor",
+    "TORCH_EXTENSIONS_DIR": "torch_extensions",
+    "CUDA_CACHE_PATH": "cuda",
+    "XDG_CACHE_HOME": "xdg",
+    "MPLCONFIGDIR": "matplotlib"
+  },
+  "install": {
+    "PIP_CACHE_DIR": "pip",
+    "UV_CACHE_DIR": "uv",
+    "UV_PYTHON_INSTALL_DIR": "uv-python",
+    "NPM_CONFIG_CACHE": "npm",
+    "ELECTRON_CACHE": "electron",
+    "ELECTRON_BUILDER_CACHE": "electron-builder",
+    "TEMP": "tmp",
+    "TMP": "tmp",
+    "TMPDIR": "tmp"
+  }
+}

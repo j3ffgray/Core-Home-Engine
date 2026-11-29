@@ -9,8 +9,9 @@
     "setup": "node scripts/onboard/index.js",
     "setup:mock": "node scripts/onboard/index.js --mock",
     "setup:preview": "node scripts/onboard/index.js --dry-run",
+    "clean": "node scripts/clean.js",
     "desktop": "node -e \"require('child_process').spawn(process.platform==='win32'?'cmd.exe':'sh',process.platform==='win32'?['/c','desktop.cmd']:['desktop.sh'],{stdio:'inherit'})\"",
-    "test": "node --test \"scripts/onboard/*.test.js\"",
+    "test": "node --test \"scripts/*.test.js\" \"scripts/onboard/*.test.js\"",
     "test:desktop": "npm --prefix desktop test"
   }
 }

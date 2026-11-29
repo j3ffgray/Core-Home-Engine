@@ -20,11 +20,17 @@
 .EXAMPLE
   setup-rig.cmd
   setup-rig.cmd -Distro Ubuntu-22.04          # a specific distro (then set CHS_RIG_WSL_DISTRO to match)
+  setup-rig.cmd -WslLocation D:\WSL\Ubuntu     # a NEW Ubuntu keeps its disk image there, not on C:
+
+  WSL keeps each distro in one disk image, on C: by default, and Puppeteer's environment lives inside it.
+  To put an Ubuntu you already have on another drive, run this once BEFORE setup-rig.cmd:
+    wsl --manage Ubuntu --move D:\WSL\Ubuntu
 #>
 param(
   [string]$Distro = $env:CHS_RIG_WSL_DISTRO,
   [string]$CondaEnv = "puppeteer",
-  [string]$PuppeteerDir = ""          # inside Linux; default ~/Puppeteer
+  [string]$PuppeteerDir = "",         # inside Linux; default ~/Puppeteer
+  [string]$WslLocation = ""           # where a NEW Ubuntu keeps its disk image (ext4.vhdx, 20+ GB with Puppeteer), e.g. D:\WSL\Ubuntu
 )
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -63,7 +69,12 @@ Windows will ask for administrator rights, then a second window installs Ubuntu.
   - If it ends at a Linux prompt, type  exit  to close it.
   - If it says a restart is needed, restart Windows and run  setup-rig.cmd  again.
 '@
-  try { Start-Process wsl.exe -ArgumentList '--install', '-d', 'Ubuntu' -Verb RunAs -Wait | Out-Null }
+  $install = @('--install', '-d', 'Ubuntu')
+  if ($WslLocation) {
+    New-Item -ItemType Directory -Force $WslLocation | Out-Null
+    $install += @('--location', "`"$WslLocation`"")   # needs a current WSL (wsl --update)
+  }
+  try { Start-Process wsl.exe -ArgumentList $install -Verb RunAs -Wait | Out-Null }
   catch { Fail "Administrator rights were declined, so WSL could not be installed." }
   $D = Find-Distro
   if (-not $D) { Fail "Ubuntu isn't ready yet. If Windows asked to restart, restart, then run setup-rig.cmd again." }
