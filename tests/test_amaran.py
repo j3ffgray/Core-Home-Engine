@@ -1,4 +1,4 @@
-"""End-to-end tests: ClefServer (mock model) <-> lights API <-> fake Amaran Desktop.
+"""End-to-end tests: CORE (mock model) <-> lights API <-> fake Amaran Desktop.
 
     .venv\\Scripts\\python -m pytest tests -q
 """
@@ -12,7 +12,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-LOCAL = ("127.0.0.1", 50000)  # admin endpoints answer loopback clients when CLEF_ADMIN_KEY is unset
+LOCAL = ("127.0.0.1", 50000)  # admin endpoints answer loopback clients when CHS_ADMIN_KEY is unset
 
 from tests.fake_amaran import FakeAmaran
 
@@ -21,17 +21,17 @@ KEY = os.urandom(32)
 
 def make_client(fake: FakeAmaran, *, path: str = "/ws", api_key: str | None = None, protocol: str = "auto"):
     os.environ.update({
-        "CLEF_MOCK": "true", "CLEF_API_KEY": "", "CLEF_ADMIN_KEY": "", "CLEF_AMARAN_ENABLED": "true",
-        "CLEF_HA_ENABLED": "false",
+        "CHS_MOCK": "true", "CHS_API_KEY": "", "CHS_ADMIN_KEY": "", "CHS_AMARAN_ENABLED": "true",
+        "CHS_HA_ENABLED": "false",
         # first URL is dead on purpose: the client must fall through to the next one
-        "CLEF_AMARAN_URL": f"ws://127.0.0.1:9/ws,ws://127.0.0.1:{fake.port}{path}",
-        "CLEF_AMARAN_PROTOCOL": protocol, "CLEF_AMARAN_TIMEOUT_S": "1.5", "CLEF_AMARAN_RECONNECT_S": "0.2",
-        "CLEF_AMARAN_API_KEY": api_key or "",
+        "CHS_AMARAN_URL": f"ws://127.0.0.1:9/ws,ws://127.0.0.1:{fake.port}{path}",
+        "CHS_AMARAN_PROTOCOL": protocol, "CHS_AMARAN_TIMEOUT_S": "1.5", "CHS_AMARAN_RECONNECT_S": "0.2",
+        "CHS_AMARAN_API_KEY": api_key or "",
     })
-    from clef_server.config import get_settings
+    from chs_server.config import get_settings
 
     get_settings.cache_clear()
-    from clef_server.main import app
+    from chs_server.main import app
 
     return TestClient(app, client=LOCAL)
 
@@ -225,11 +225,11 @@ def test_legacy_v1_protocol():
 
 
 def test_app_not_running_gives_503():
-    os.environ.update({"CLEF_MOCK": "true", "CLEF_AMARAN_URL": "ws://127.0.0.1:9/ws", "CLEF_AMARAN_RECONNECT_S": "0.2"})
-    from clef_server.config import get_settings
+    os.environ.update({"CHS_MOCK": "true", "CHS_AMARAN_URL": "ws://127.0.0.1:9/ws", "CHS_AMARAN_RECONNECT_S": "0.2"})
+    from chs_server.config import get_settings
 
     get_settings.cache_clear()
-    from clef_server.main import app
+    from chs_server.main import app
 
     with TestClient(app, client=LOCAL) as tc:
         time.sleep(0.3)
@@ -242,11 +242,11 @@ def test_missing_package_is_reported_not_retried(monkeypatch):
     import sys
 
     monkeypatch.setitem(sys.modules, "cryptography", None)  # makes "import cryptography" raise ImportError
-    os.environ.update({"CLEF_MOCK": "true", "CLEF_AMARAN_URL": "ws://127.0.0.1:9/ws"})
-    from clef_server.config import get_settings
+    os.environ.update({"CHS_MOCK": "true", "CHS_AMARAN_URL": "ws://127.0.0.1:9/ws"})
+    from chs_server.config import get_settings
 
     get_settings.cache_clear()
-    from clef_server.main import app
+    from chs_server.main import app
 
     with TestClient(app, client=LOCAL) as tc:
         status = tc.get("/v1/lights/status").json()

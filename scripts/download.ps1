@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Manage the local model copy in models\clef-flash (or CLEF_MODEL_DIR).
+  Manage the local model copy in models\clef-flash (or CHS_CLEF_MODEL_DIR).
 
 .EXAMPLE
   download.cmd            # download once if missing; otherwise nothing
@@ -16,5 +16,5 @@ if (-not (Test-Path $Py)) { throw "No .venv found. Run setup.cmd first." }
 $argsList = @()
 if ($Check) { $argsList += "--check" }
 if ($Update) { $argsList += "--update" }
-& $Py -m clef_server.download @argsList
+& $Py -m chs_server.download @argsList
 exit $LASTEXITCODE

@@ -253,7 +253,7 @@ if ($Download -and $envOk) {
   Step "Downloading the weights into models\hf (about 16 GB the first time)"
   $env:HF_HOME = Join-Path $Root "models\hf"
   $token = $env:HF_TOKEN
-  if (Test-Path ".env") { $line = Select-String -Path ".env" -Pattern '^CLEF_MESH_HF_TOKEN=(.+)$' | Select-Object -First 1; if ($line) { $token = $line.Matches[0].Groups[1].Value.Trim() } }
+  if (Test-Path ".env") { $line = Select-String -Path ".env" -Pattern '^CHS_MESH_HF_TOKEN=(.+)$' | Select-Object -First 1; if ($line) { $token = $line.Matches[0].Groups[1].Value.Trim() } }
   if ($token) { $env:HF_TOKEN = $token }
   $dl = @"
 import json, sys
@@ -267,7 +267,7 @@ for repo in [r for r in extra if r]:
         snapshot_download(repo)
     except Exception as e:
         print(f'  could not download {repo}: {type(e).__name__}: {e}')
-        print(f'  If it is gated: open https://huggingface.co/{repo} while logged in, accept the terms, and put a token in CLEF_MESH_HF_TOKEN in .env')
+        print(f'  If it is gated: open https://huggingface.co/{repo} while logged in, accept the terms, and put a token in CHS_MESH_HF_TOKEN in .env')
         sys.exit(1)
 print('weights ready')
 "@
@@ -283,8 +283,8 @@ if ($failed.Count -eq 0 -and $envOk) {
   Write-Host "Next:"
   Write-Host "  1. TRELLIS.2 downloads gated models (DINOv3, RMBG-2.0). Log in on huggingface.co, open"
   Write-Host "     https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m and https://huggingface.co/briaai/RMBG-2.0,"
-  Write-Host "     accept the terms, make a read token (Settings -> Access Tokens) and put it in .env as CLEF_MESH_HF_TOKEN=hf_..."
-  Write-Host "  2. Start CORE and switch on 3D meshes in the console (or set CLEF_MESH_ENABLED=true)."
+  Write-Host "     accept the terms, make a read token (Settings -> Access Tokens) and put it in .env as CHS_MESH_HF_TOKEN=hf_..."
+  Write-Host "  2. Start CORE and switch on 3D meshes in the console (or set CHS_MESH_ENABLED=true)."
   Write-Host "     The first start downloads ~16 GB into models\hf (or run: setup-mesh.cmd -Download)."
 } else {
   Write-Host "Not finished:" -ForegroundColor Yellow
@@ -295,6 +295,6 @@ if ($failed.Count -eq 0 -and $envOk) {
   Write-Host "got it working on Windows share fixes and prebuilt wheels here: https://github.com/microsoft/TRELLIS.2/issues/4"
   Write-Host "Put any wheels you trust in a folder and run:  setup-mesh.cmd -WheelDir <that folder>"
   Write-Host "The whole output, compiler errors included, is in $LogFile"
-  Write-Host "Meanwhile, CLEF_MESH_MOCK=true lets you try the 3D mesh service with a stand-in model."
+  Write-Host "Meanwhile, CHS_MESH_MOCK=true lets you try the 3D mesh service with a stand-in model."
   exit 1
 }

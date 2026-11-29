@@ -11,8 +11,8 @@ const FAKE = path.join(__dirname, "fake-core.js");
 
 function tmpCore({ env = "", venv = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "core-"));
-  fs.mkdirSync(path.join(dir, "clef_server"));
-  fs.writeFileSync(path.join(dir, "clef_server", "__main__.py"), "");
+  fs.mkdirSync(path.join(dir, "chs_server"));
+  fs.writeFileSync(path.join(dir, "chs_server", "__main__.py"), "");
   if (env) fs.writeFileSync(path.join(dir, ".env"), env);
   if (venv) {
     const p = process.platform === "win32" ? path.join(dir, ".venv", "Scripts", "python.exe") : path.join(dir, ".venv", "bin", "python3");
@@ -27,19 +27,27 @@ function freePort() {
 }
 
 test("parseEnv handles comments, quotes and export", () => {
-  const env = s.parseEnv("# c\nCLEF_PORT=9000\nexport CLEF_API_KEY=\"a b#c\"\nCLEF_ADMIN_KEY='x' # trailing\nCLEF_HOST=0.0.0.0 # all\nBAD LINE\nEMPTY=\n");
-  assert.deepEqual(env, { CLEF_PORT: "9000", CLEF_API_KEY: "a b#c", CLEF_ADMIN_KEY: "x", CLEF_HOST: "0.0.0.0", EMPTY: "" });
+  const env = s.parseEnv("# c\nCHS_PORT=9000\nexport CHS_API_KEY=\"a b#c\"\nCHS_ADMIN_KEY='x' # trailing\nCHS_HOST=0.0.0.0 # all\nBAD LINE\nEMPTY=\n");
+  assert.deepEqual(env, { CHS_PORT: "9000", CHS_API_KEY: "a b#c", CHS_ADMIN_KEY: "x", CHS_HOST: "0.0.0.0", EMPTY: "" });
 });
 
 test("serverConfig reads .env, lets the environment win, and maps wildcard hosts to loopback", () => {
-  const dir = tmpCore({ env: "CLEF_PORT=9001\nCLEF_API_KEY=k1\nCLEF_ADMIN_KEY=\n" });
+  const dir = tmpCore({ env: "CHS_PORT=9001\nCHS_API_KEY=k1\nCHS_ADMIN_KEY=\n" });
   let c = s.serverConfig(dir, {});
   assert.equal(c.url, "http://127.0.0.1:9001");
   assert.equal(c.apiKey, "k1");
   assert.equal(c.adminKey, null);
-  c = s.serverConfig(dir, { CLEF_PORT: "9100", CLEF_HOST: "192.168.1.5" });
+  c = s.serverConfig(dir, { CHS_PORT: "9100", CHS_HOST: "192.168.1.5" });
   assert.equal(c.url, "http://192.168.1.5:9100");
   assert.equal(s.serverConfig(tmpCore(), {}).url, "http://127.0.0.1:8080");
+});
+
+test("serverConfig still reads the old CLEF_ names from before the CHS_ rename", () => {
+  const dir = tmpCore({ env: "CLEF_PORT=9002\nCLEF_API_KEY=old\n" });
+  const c = s.serverConfig(dir, {});
+  assert.equal(c.url, "http://127.0.0.1:9002");
+  assert.equal(c.apiKey, "old");
+  assert.equal(s.serverConfig(dir, { CHS_PORT: "9003" }).url, "http://127.0.0.1:9003");
 });
 
 test("findServerDir and pythonPath", () => {

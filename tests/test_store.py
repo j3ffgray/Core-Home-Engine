@@ -19,20 +19,20 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-LOCAL = ("127.0.0.1", 50000)  # admin endpoints answer loopback clients when CLEF_ADMIN_KEY is unset
+LOCAL = ("127.0.0.1", 50000)  # admin endpoints answer loopback clients when CHS_ADMIN_KEY is unset
 
 
 def make_client(**env: str) -> TestClient:
     os.environ.update({
-        "CLEF_MOCK": "true", "CLEF_API_KEY": "", "CLEF_ADMIN_KEY": "", "CLEF_AMARAN_ENABLED": "false",
-        "CLEF_HA_ENABLED": "false", "CLEF_STORE_ENABLED": "true",
-        "CLEF_DATA_DIR": tempfile.mkdtemp(prefix="clefserver-test-"), "CLEF_STORE_EMBEDDER": "auto",
-        "CLEF_STORE_FRAME_INTERVAL_S": "1", **env,
+        "CHS_MOCK": "true", "CHS_API_KEY": "", "CHS_ADMIN_KEY": "", "CHS_AMARAN_ENABLED": "false",
+        "CHS_HA_ENABLED": "false", "CHS_STORE_ENABLED": "true",
+        "CHS_DATA_DIR": tempfile.mkdtemp(prefix="clefserver-test-"), "CHS_STORE_EMBEDDER": "auto",
+        "CHS_STORE_FRAME_INTERVAL_S": "1", **env,
     })
-    from clef_server.config import get_settings
+    from chs_server.config import get_settings
 
     get_settings.cache_clear()
-    from clef_server.main import app
+    from chs_server.main import app
 
     return TestClient(app, client=LOCAL)
 
@@ -75,7 +75,8 @@ def embedded(tc: TestClient, artifact_id: str) -> dict:
 def test_services_list_and_toggle(tc):
     body = tc.get("/v1/services").json()
     ids = [s["id"] for s in body["services"]]
-    assert ids == ["clef", "lights", "ha", "store", "track", "image", "mesh"]
+    # the built-in services come first; extension packages (bonemap, retarget, ...) follow when present
+    assert ids[:8] == ["clef", "lights", "ha", "store", "track", "image", "mesh", "rig"]
     by_id = {s["id"]: s for s in body["services"]}
     assert by_id["clef"]["state"] == "running" and by_id["clef"]["health"] == "ok"
     assert by_id["lights"]["state"] == "stopped" and by_id["lights"]["enabled"] is False
@@ -87,7 +88,7 @@ def test_services_list_and_toggle(tc):
     assert stopped["state"] == "stopped" and stopped["enabled"] is False
     response = tc.get("/v1/store/stats")
     assert response.status_code == 503 and response.json()["error"]["code"] == "service_stopped"
-    saved = json.loads((Path(os.environ["CLEF_DATA_DIR"]) / "services.json").read_text())
+    saved = json.loads((Path(os.environ["CHS_DATA_DIR"]) / "services.json").read_text())
     assert saved["services"]["store"]["enabled"] is False
     assert tc.post("/v1/services/store/start?wait=true").json()["state"] == "running"
     assert tc.get("/v1/store/stats").status_code == 200
@@ -113,8 +114,8 @@ def test_services_list_and_toggle(tc):
 def test_saved_switches_survive_restart():
     with make_client() as client:
         client.post("/v1/services/clef/stop?wait=true")
-    data_dir = os.environ["CLEF_DATA_DIR"]
-    with make_client(CLEF_DATA_DIR=data_dir) as client:
+    data_dir = os.environ["CHS_DATA_DIR"]
+    with make_client(CHS_DATA_DIR=data_dir) as client:
         services = {s["id"]: s for s in client.get("/v1/services").json()["services"]}
         assert services["clef"]["state"] == "stopped" and services["clef"]["enabled"] is False
         assert services["store"]["enabled"] is True
@@ -348,8 +349,8 @@ def test_gemma_adapter_inputs(monkeypatch, tmp_path):
     import sys
     import types
 
-    from clef_server.config import Settings
-    from clef_server.store.embed import GemmaEmbedder
+    from chs_server.config import Settings
+    from chs_server.store.embed import GemmaEmbedder
 
     monkeypatch.setitem(sys.modules, "sentence_transformers", types.SimpleNamespace(SentenceTransformer=_FakeST))
     settings = Settings(store_embed_dim=256, store_embed_modalities="text,image,video", store_video_embed_frames=4)
@@ -384,8 +385,8 @@ def test_clef_engine_stop_during_load_frees_model(monkeypatch):
     """Switching Clef off while the model is still loading must not leave it on the GPU."""
     import asyncio
 
-    from clef_server.config import Settings
-    from clef_server.engine import ClefEngine
+    from chs_server.config import Settings
+    from chs_server.engine import ClefEngine
 
     loaded = []
 
@@ -414,7 +415,7 @@ def test_model_loads_run_one_at_a_time():
     """The Clef engine and the store's embedder must not load transformers models concurrently."""
     import threading
 
-    from clef_server.hfload import model_loading
+    from chs_server.hfload import model_loading
 
     log = __import__("logging").getLogger("test")
     active, peak, lock = [0], [0], threading.Lock()
@@ -440,11 +441,11 @@ def test_model_loads_run_one_at_a_time():
 
 
 def test_shutdown_stops_services_and_exits(monkeypatch):
-    from clef_server import lifecycle
+    from chs_server import lifecycle
 
     exited = []
     monkeypatch.setattr(lifecycle, "exit_process", lambda: exited.append(True))
-    monkeypatch.delenv("CLEF_WINDOWS_SERVICE", raising=False)
+    monkeypatch.delenv("CHS_WINDOWS_SERVICE", raising=False)
     with make_client() as tc:
         wait_for(lambda: tc.get("/v1/services/store").json()["state"] == "running")
         r = tc.post("/v1/system/shutdown")
@@ -462,7 +463,7 @@ def test_shutdown_stops_services_and_exits(monkeypatch):
 
 
 def test_shutdown_as_windows_service_asks_windows(monkeypatch):
-    from clef_server import lifecycle
+    from chs_server import lifecycle
 
     asked, exited = [], []
 
@@ -473,11 +474,11 @@ def test_shutdown_as_windows_service_asks_windows(monkeypatch):
     monkeypatch.setattr(lifecycle, "_stop_windows_service", fake_stop)
     monkeypatch.setattr(lifecycle, "SERVICE_STOP_WAIT_S", 0.1)
     monkeypatch.setattr(lifecycle, "exit_process", lambda: exited.append(True))
-    monkeypatch.setenv("CLEF_WINDOWS_SERVICE", "ClefServer")
+    monkeypatch.setenv("CHS_WINDOWS_SERVICE", "CoreHomeServer")
     with make_client() as tc:
         assert tc.post("/v1/system/shutdown").json()["shutdown"]["mode"] == "windows_service"
         wait_for(lambda: exited, message="exit")
-        assert asked == ["ClefServer"]
+        assert asked == ["CoreHomeServer"]
 
 
 def test_shutdown_needs_admin_from_the_lan():

@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE Bone labelling</title>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --panel-2: #f1efea; --line: #e2dfd8; --line-2: #cfcbc2;
+  --ink: #1d1c1a; --ink-2: #57544e; --ink-3: #8a867e;
+  --accent: #c2410c; --accent-soft: #fbe6da; --accent-ink: #ffffff;
+  --good: #15803d; --good-soft: #dcf2e3; --warn: #a16207; --warn-soft: #fbf0cf; --bad: #b91c1c; --bad-soft: #fbe0e0;
+  --bar: #e9e6df;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+    --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+    --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+    --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+    --bar: #2d2b28;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+  --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+  --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+  --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+  --bar: #2d2b28;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.mono, code { font-family: var(--mono); font-size: 12.5px; }
+a { color: inherit; }
+
+header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1400px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.brand { font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.brand .clef { font-size: 22px; line-height: 1; color: var(--accent); }
+.brand .core { background: #0a1430; color: #39ff14; font-style: italic; font-weight: 800; font-size: 15px; line-height: 1; letter-spacing: .08em; padding: 6px 9px; border-radius: 6px; }
+.brand small { color: var(--ink-3); font-weight: 450; }
+.spacer { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.dot.ok { background: var(--good); } .dot.wait { background: var(--warn); } .dot.err { background: var(--bad); }
+textarea, input[type=text], input[type=number], input[type=password], select { width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; outline: none; }
+textarea { resize: vertical; font-size: 13.5px; line-height: 1.5; }
+textarea:focus, input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.btn { border: 1px solid var(--line-2); background: var(--panel); border-radius: 7px; padding: 6px 12px; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: var(--panel-2); }
+.btn.sm { padding: 3px 9px; font-size: 12.5px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.ghost:hover { background: var(--panel-2); color: var(--ink); }
+.btn:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel); padding: 4px 11px; cursor: pointer; font-size: 12.5px; }
+.seg button + button { border-left: 1px solid var(--line-2); }
+.seg button.on { background: var(--ink); color: var(--bg); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hint { color: var(--ink-3); font-size: 12px; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+main { max-width: 1500px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.card > .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.card > .hd h2 { font-size: 13px; margin: 0; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.card > .bd { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.stat { background: var(--panel-2); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+.stat .k { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.stat .v { font: 600 17px/1.2 var(--mono); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat .v small { font-size: 11.5px; color: var(--ink-3); font-weight: 450; }
+.bars { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bar); }
+.bars i { display: block; height: 100%; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink-3); }
+.legend b { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.drop { border: 1.5px dashed var(--line-2); border-radius: 9px; padding: 12px; text-align: center; color: var(--ink-3); cursor: pointer; font-size: 13px; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.kvs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; font-size: 12.5px; }
+.kvs dt { color: var(--ink-3); } .kvs dd { margin: 0; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.slow { background: var(--warn-soft); color: var(--ink); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
+.err { background: var(--bad-soft); color: var(--bad); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
+.seedrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+.toast.on { opacity: 1; }
+@media (max-width: 980px) { main { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.viewer { position: relative; height: min(62vh, 640px); min-height: 360px; border-radius: 0 0 12px 12px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 35%, var(--panel) 0%, var(--panel-2) 75%); }
+.viewer canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.viewer .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ink-3); padding: 40px; pointer-events: none; }
+.progress { position: absolute; left: 14px; right: 14px; bottom: 14px; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(6px);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ptop { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.pbar { height: 6px; border-radius: 3px; background: var(--bar); overflow: hidden; }
+.pbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .5s ease; }
+.stages { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
+.stages span { padding: 2px 8px; border-radius: 999px; background: var(--panel-2); color: var(--ink-3); }
+.stages span.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.stages span.done { color: var(--good); }
+.imgbox { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--panel-2); border-radius: 9px; padding: 6px; }
+.imgbox img { width: 72px; height: 72px; object-fit: contain; border-radius: 6px; background: repeating-conic-gradient(var(--line) 0 25%, var(--panel) 0 50%) 0 0 / 12px 12px; }
+.imgbox .meta { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
+.imgbox .meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.seen { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 10px; }
+.seen figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.seen img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(var(--panel-2) 0 25%, var(--panel) 0 50%) 0 0 / 16px 16px; border: 1px solid var(--line); }
+.seen figcaption { font-size: 11.5px; color: var(--ink-3); }
+.seen .hint { grid-column: 1 / -1; }
+.hist { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.hi { display: flex; flex-direction: column; gap: 3px; padding: 5px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); cursor: pointer; text-align: left; min-width: 0; }
+.hi:hover { border-color: var(--line-2); background: var(--panel-2); }
+.hi.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.hi img, .hi .ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--panel-2); display: block; }
+.hi .ht { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hi .hs { font: 11px var(--mono); color: var(--ink-3); }
+.hi .hs.failed { color: var(--bad); } .hi .hs.running, .hi .hs.queued { color: var(--warn); }
+label.f .seg { align-self: flex-start; }
+@media (max-width: 980px) { .viewer { height: 56vh; } }
+</style>
+<script>if (window.self !== window.top) document.documentElement.classList.add("embedded");</script>
+<style>
+html.embedded .brand, html.embedded #apiKey, html.embedded .navlink, html.embedded #themeBtn { display: none !important; }
+html.embedded body { background: transparent; }
+</style>
+<style>
+.maptab { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.maptab td, .maptab th { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.maptab th { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.maptab tr { cursor: pointer; }
+.maptab tr:hover td { background: var(--panel-2); }
+.maptab tr.on td { background: var(--accent-soft); }
+.maptab td.b { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.maptab td.b.none { color: var(--ink-3); }
+.maptab tr.edited td.j::after { content: " ✎"; color: var(--accent); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.tabwrap { max-height: 560px; overflow: auto; }
+.sel { background: var(--panel-2); border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.note { background: var(--panel-2); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; color: var(--ink-2); }
+.note ul { margin: 0; padding-left: 18px; }
+.ok { color: var(--good); } .bad { color: var(--bad); } .warnc { color: var(--warn); }
+.hi .ph { display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--ink-3); aspect-ratio: 2; }
+.vtag { position: absolute; top: 12px; left: 14px; font-size: 12px; background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--ink-2); }
+#err { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><span class="core">CORE</span> <small>Bone labelling</small></div>
+    <span class="pill"><span class="dot" id="connDot"></span><span id="connText">connecting…</span></span>
+    <span class="hint" id="modelMeta"></span>
+    <div class="spacer"></div>
+    <input type="password" id="apiKey" placeholder="CORE API key (optional)" style="width:200px" autocomplete="off">
+    <a class="btn ghost sm navlink" href="/">Console</a>
+    <a class="btn ghost sm navlink" href="/docs#/bonemap" target="_blank" rel="noopener">API docs ↗</a>
+    <button class="btn ghost sm" id="themeBtn" title="Toggle light/dark">Theme</button>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <div class="hd"><h2>Input</h2></div>
+      <div class="bd">
+        <div class="drop" id="drop">Drop a rigged GLB here, or click to choose<input type="file" id="fileIn" accept=".glb,model/gltf-binary" hidden>
+          <div class="hint" style="margin-top:4px">Mixamo, VRM, Unreal, Rigify, or a rig from the Rigging service</div></div>
+        <div id="fileBox" class="imgbox" hidden><span class="ph" style="width:72px;height:72px;display:flex;align-items:center;justify-content:center;font-size:30px">🦴</span>
+          <div class="meta"><b id="fileName"></b><span class="hint" id="fileInfo"></span></div><button class="btn sm ghost" id="fileClear">Remove</button></div>
+        <label class="f">…or a URI
+          <input type="text" id="uri" placeholder="core://rig/jobs/&lt;id&gt;/rigged.glb" spellcheck="false"></label>
+        <label class="check" title="Apply the fix saved for this skeleton, if there is one"><input type="checkbox" id="useOv" checked> Use saved fixes</label>
+        <div class="row">
+          <button class="btn primary" id="goBtn" disabled>Label bones</button>
+          <span class="hint" id="queueHint"></span>
+        </div>
+        <div id="rigPick" hidden>
+          <div class="hint" style="margin-bottom:6px">Or a recent rig:</div>
+          <div class="chains" id="rigList"></div>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Result</h2><div class="spacer"></div><span class="hint mono" id="hashTag"></span></div>
+      <div class="bd">
+        <div class="stats">
+          <div class="stat"><div class="k">Humanoid</div><div class="v" id="sHum">–</div></div>
+          <div class="stat"><div class="k">Confidence</div><div class="v" id="sConf">–</div></div>
+          <div class="stat"><div class="k">Rest</div><div class="v" id="sRest">–</div></div>
+          <div class="stat"><div class="k">Scale</div><div class="v" id="sScale">–</div></div>
+        </div>
+        <dl class="kvs" id="kv"></dl>
+        <div id="notes" class="note" hidden></div>
+        <div class="dls" id="dls" hidden></div>
+        <div id="err" class="err" hidden></div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Recent</h2><div class="spacer"></div><button class="btn sm ghost" id="histRefresh">Refresh</button></div>
+      <div class="bd"><div class="hist" id="hist"><div class="hint">No jobs yet.</div></div></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <div class="hd"><h2>Skeleton</h2><span class="hint mono" id="outMeta"></span><div class="spacer"></div>
+        <label class="check"><input type="checkbox" id="showMesh" checked> Mesh</label>
+        <label class="check"><input type="checkbox" id="showNames"> Unmapped bones</label>
+        <button class="btn sm ghost" id="resetView">Reset view</button></div>
+      <div class="viewer" id="viewer">
+        <canvas id="cv"></canvas>
+        <span class="vtag" id="vtag" hidden></span>
+        <div class="empty" id="viewEmpty"><span>Choose a rigged GLB on the left, then press <b>Label bones</b>. Click a bone to reassign it.</span></div>
+        <div class="progress" id="progress" hidden>
+          <div class="ptop"><b id="pTitle">Working…</b><span class="hint mono" id="pTime"></span></div>
+          <div class="pbar"><i id="pBar"></i></div>
+        </div>
+      </div>
+      <div class="bd">
+        <div class="legend" id="legend"></div>
+        <div class="sel" id="selBox" hidden>
+          <div class="row"><b class="mono" id="selName"></b><span class="hint" id="selInfo"></span></div>
+          <div class="row">
+            <select id="selJoint" style="width:auto;min-width:180px"></select>
+            <button class="btn sm" id="assignBtn">Assign</button>
+            <button class="btn sm" id="addBtn" title="Add this bone to the joint's list (a joint can spread over several bones)">Add to joint</button>
+            <button class="btn sm ghost" id="clearBtn">Unassign</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Map</h2><span class="hint" id="mapHint"></span><div class="spacer"></div>
+        <button class="btn sm ghost" id="undoBtn" disabled>Discard edits</button>
+        <button class="btn sm primary" id="saveBtn" disabled title="Save this map for this skeleton: later jobs on it use it">Save as fix</button>
+        <button class="btn sm ghost" id="forgetBtn" hidden>Forget saved fix</button></div>
+      <div class="bd"><div class="tabwrap"><table class="maptab"><thead><tr><th>SOMA joint</th><th>Bones</th></tr></thead><tbody id="mapBody"></tbody></table></div></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script type="importmap">{ "imports": { "three": "/static/vendor/three/three.module.min.js", "three/addons/": "/static/vendor/three/addons/" } }</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("clef." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("clef." + k, JSON.stringify(v)); } catch {} },
+};
+const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); };
+const fmtS = (ms) => ms == null ? "–" : ms < 10000 ? (ms / 1000).toFixed(2) + " s" : Math.round(ms / 1000) + " s";
+
+// ---------------------------------------------------------------- theme + key
+const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme(store.get("theme", null));
+$("themeBtn").onclick = () => {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = document.documentElement.dataset.theme || (dark ? "dark" : "light");
+  const next = cur === "dark" ? "light" : "dark"; applyTheme(next); store.set("theme", next);
+};
+$("apiKey").value = store.get("apiKey", "");
+$("apiKey").addEventListener("change", () => { store.set("apiKey", $("apiKey").value.trim()); refreshServer(); loadHistory(); });
+window.addEventListener("storage", (e) => {
+  if (e.key === "clef.theme") applyTheme(store.get("theme", null));
+  if (e.key === "clef.apiKey") { $("apiKey").value = store.get("apiKey", ""); refreshServer(); loadHistory(); }
+});
+const key = () => $("apiKey").value.trim();
+const authHeaders = () => key() ? { "X-API-Key": key() } : {};
+async function api(path, body, method) {
+  const headers = authHeaders();
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { method: method || (body === undefined ? "GET" : "POST"), headers,
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error?.message || data.detail?.[0]?.msg || `HTTP ${res.status}`); e.status = res.status; e.code = data.error?.code; throw e; }
+  return data;
+}
+const showErr = (m) => { $("err").hidden = !m; $("err").textContent = m || ""; };
+const uriToUrl = (u) => { const m = /^core:\/\/([^/]+)\/jobs\/([^/]+)\/([^/]+)$/.exec(u || ""); return m ? `/v1/${m[1]}/jobs/${m[2]}/${m[3]}` : u; };
+
+// ---------------------------------------------------------------- SOMA joints and colours
+const SOMA = ["Hips", "Spine1", "Spine2", "Chest", "Neck1", "Neck2", "Head", "Jaw", "LeftEye", "RightEye",
+  "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand", "LeftHandThumbEnd", "LeftHandMiddleEnd",
+  "RightShoulder", "RightArm", "RightForeArm", "RightHand", "RightHandThumbEnd", "RightHandMiddleEnd",
+  "LeftLeg", "LeftShin", "LeftFoot", "LeftToeBase", "RightLeg", "RightShin", "RightFoot", "RightToeBase"];
+const GROUPS = { hips: ["#e11d48", "hips"], spine: ["#f59e0b", "spine"], head: ["#a855f7", "neck / head"],
+  "arm.L": ["#2563eb", "left arm"], "arm.R": ["#06b6d4", "right arm"], "leg.L": ["#16a34a", "left leg"],
+  "leg.R": ["#84cc16", "right leg"], none: ["#8a867e", "unmapped"] };
+function group(j) {
+  if (!j) return "none";
+  if (j === "Hips") return "hips";
+  if (["Spine1", "Spine2", "Chest"].includes(j)) return "spine";
+  if (["Neck1", "Neck2", "Head", "Jaw", "LeftEye", "RightEye"].includes(j)) return "head";
+  const side = j.startsWith("Left") ? "L" : "R", rest = j.replace(/^(Left|Right)/, "");
+  return (["Leg", "Shin", "Foot", "ToeBase"].includes(rest) ? "leg." : "arm.") + side;
+}
+$("legend").innerHTML = Object.values(GROUPS).map(([c, n]) => `<span><b style="background:${c}"></b>${n}</span>`).join("");
+$("selJoint").innerHTML = SOMA.map((j) => `<option>${j}</option>`).join("");
+
+// ---------------------------------------------------------------- viewer
+const canvas = $("cv");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 1000);
+camera.position.set(1.4, 1.2, 2.6);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+const grid = new THREE.GridHelper(2, 20, 0x888888, 0x888888);
+grid.material.transparent = true; grid.material.opacity = 0.18;
+scene.add(grid);
+const world = new THREE.Group(); scene.add(world);
+let model = null, markers = null, home = null;
+function resize() {
+  const r = $("viewer").getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe($("viewer")); resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+function frameBox(box) {
+  const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  const radius = Math.max(size.x, size.y, size.z) / 2 || 0.5;
+  grid.scale.setScalar(radius * 1.2); grid.position.set(center.x, box.min.y, center.z);
+  const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.1;
+  camera.near = dist / 100; camera.far = dist * 100; camera.updateProjectionMatrix();
+  camera.position.copy(center).add(new THREE.Vector3(0.35, 0.25, 1).normalize().multiplyScalar(dist));
+  controls.target.copy(center); controls.update();
+  home = { pos: camera.position.clone(), target: center.clone() };
+}
+$("resetView").onclick = () => { if (home) { camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); } };
+$("showMesh").onchange = () => { if (model) model.visible = $("showMesh").checked; };
+$("showNames").onchange = () => paint();
+
+async function loadModel(url) {
+  if (model) { world.remove(model); model = null; }
+  if (!url) return;
+  try {
+    const res = await fetch(url, { headers: authHeaders() });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const gltf = await new GLTFLoader().parseAsync(await res.arrayBuffer(), "");
+    model = gltf.scene;
+    model.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.35; o.material.depthWrite = false; } });
+    model.visible = $("showMesh").checked;
+    world.add(model);
+  } catch (e) { toast("could not show the GLB: " + e.message); }
+}
+
+let bones = [], report = null, edit = null, saved = null, selected = null, highlight = null, jobGlb = null, file = null;
+function bonesOf(m) { const out = {}; for (const [j, bs] of Object.entries(m)) for (const b of bs) out[b] = j; return out; }
+function buildMarkers() {
+  if (markers) world.remove(markers);
+  markers = new THREE.Group(); world.add(markers);
+  const P = bones.map((b) => new THREE.Vector3(...b.position));
+  const box = new THREE.Box3(); P.forEach((p) => box.expandByPoint(p));
+  const size = box.getSize(new THREE.Vector3()).length() || 1;
+  const geo = new THREE.SphereGeometry(size * 0.009, 12, 8);
+  bones.forEach((b, i) => {
+    const s = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x888888, depthTest: false }));
+    s.position.copy(P[i]); s.renderOrder = 10; s.userData.bone = i; markers.add(s);
+    if (b.parent >= 0) {
+      const g = new THREE.BufferGeometry().setFromPoints([P[b.parent], P[i]]);
+      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x888888, depthTest: false, transparent: true, opacity: 0.9 }));
+      l.renderOrder = 9; l.userData.line = i; markers.add(l);
+    }
+  });
+  if (model) box.union(new THREE.Box3().setFromObject(model));
+  frameBox(box);
+}
+function paint() {
+  if (!markers) return;
+  const owner = bonesOf(edit || {});
+  const showAll = $("showNames").checked;
+  for (const o of markers.children) {
+    const i = o.userData.bone ?? o.userData.line, b = bones[i], j = owner[b.name];
+    const c = new THREE.Color(GROUPS[group(j)][0]);
+    const hot = i === selected || (highlight && (edit[highlight] || []).includes(b.name));
+    if (hot) c.lerp(new THREE.Color(0xffffff), 0.55);
+    o.material.color.copy(c);
+    if (o.userData.bone !== undefined) { o.scale.setScalar(hot ? 2.2 : j ? 1.2 : 0.8); o.visible = !!j || showAll || i === selected; }
+    else o.visible = !!j || showAll;
+  }
+}
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let downAt = null;
+canvas.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
+canvas.addEventListener("pointerup", (e) => {
+  if (!markers || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;
+  const r = canvas.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(markers.children.filter((o) => o.isMesh && o.visible))[0];
+  select(hit ? hit.object.userData.bone : null);
+});
+function select(i) {
+  selected = i; highlight = null;
+  $("selBox").hidden = i == null || !edit;
+  if (i != null && edit) {
+    const b = bones[i], j = bonesOf(edit)[b.name];
+    $("selName").textContent = b.name;
+    $("selInfo").textContent = (j ? `plays ${j}` : "unmapped") + (b.parent >= 0 ? ` · parent ${bones[b.parent].name}` : " · root");
+    if (j) $("selJoint").value = j;
+  }
+  renderMap(); paint();
+}
+function setEdit(mutator) {
+  mutator(); renderMap(); paint(); select(selected);
+  const changed = JSON.stringify(normalize(edit)) !== JSON.stringify(normalize(report?.map || {}));
+  $("undoBtn").disabled = !changed; $("saveBtn").disabled = !report;
+}
+const normalize = (m) => Object.fromEntries(SOMA.filter((j) => (m[j] || []).length).map((j) => [j, m[j]]));
+const without = (name) => { for (const j of Object.keys(edit)) { edit[j] = edit[j].filter((b) => b !== name); if (!edit[j].length) delete edit[j]; } };
+$("assignBtn").onclick = () => setEdit(() => { const n = bones[selected].name, j = $("selJoint").value; without(n); edit[j] = [n]; });
+$("addBtn").onclick = () => setEdit(() => { const n = bones[selected].name, j = $("selJoint").value; without(n); edit[j] = [...(edit[j] || []), n]; });
+$("clearBtn").onclick = () => setEdit(() => without(bones[selected].name));
+$("undoBtn").onclick = () => setEdit(() => { edit = structuredClone(report.map || {}); });
+
+function renderMap() {
+  if (!edit) { $("mapBody").innerHTML = ""; return; }
+  const orig = report?.map || {};
+  $("mapBody").innerHTML = SOMA.map((j) => {
+    const bs = edit[j] || [], changed = JSON.stringify(bs) !== JSON.stringify(orig[j] || []);
+    return `<tr data-j="${j}" class="${highlight === j ? "on" : ""} ${changed ? "edited" : ""}"><td class="j"><span class="sw" style="background:${GROUPS[group(j)][0]}"></span>${j}</td>
+      <td class="b ${bs.length ? "" : "none"}">${bs.length ? bs.map(esc).join(", ") : "—"}</td></tr>`;
+  }).join("");
+  const n = SOMA.filter((j) => (edit[j] || []).length).length;
+  $("mapHint").textContent = `${n} of 30 joints mapped`;
+}
+$("mapBody").onclick = (e) => {
+  const tr = e.target.closest("tr[data-j]"); if (!tr) return;
+  highlight = highlight === tr.dataset.j ? null : tr.dataset.j; selected = null; $("selBox").hidden = true;
+  $("selJoint").value = tr.dataset.j; renderMap(); paint();
+};
+$("saveBtn").onclick = async () => {
+  if (!report) return;
+  const map = normalize(edit);
+  const body = { map, unmapped: SOMA.filter((j) => !map[j]), skeleton_hash: report.skeleton_hash, note: "saved from the bone labelling page" };
+  try { await api(`/v1/bonemap/overrides/${report.skeleton_hash}`, body, "PUT"); toast("Saved: later jobs on this skeleton use this map"); $("forgetBtn").hidden = false; }
+  catch (e) { showErr(e.message); }
+};
+$("forgetBtn").onclick = async () => {
+  try { await api(`/v1/bonemap/overrides/${report.skeleton_hash}`, undefined, "DELETE"); toast("Saved fix forgotten"); $("forgetBtn").hidden = true; }
+  catch (e) { showErr(e.message); }
+};
+
+// ---------------------------------------------------------------- input
+const drop = $("drop");
+drop.onclick = () => $("fileIn").click();
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); };
+$("fileIn").onchange = () => { if ($("fileIn").files[0]) setFile($("fileIn").files[0]); };
+$("fileClear").onclick = () => setFile(null);
+$("uri").oninput = () => updateGo();
+function setFile(f) {
+  file = f; $("fileBox").hidden = !f; drop.hidden = !!f;
+  if (f) { $("fileName").textContent = f.name; $("fileInfo").textContent = (f.size / 1e6).toFixed(2) + " MB"; $("uri").value = ""; }
+  updateGo();
+}
+const updateGo = () => { $("goBtn").disabled = !(file || $("uri").value.trim()); };
+
+$("goBtn").onclick = async () => {
+  showErr(""); $("goBtn").disabled = true;
+  const params = { use_overrides: $("useOv").checked };
+  try {
+    let job, glbUrl;
+    if (file) {
+      const fd = new FormData(); fd.append("params", JSON.stringify({ ...params, name: file.name })); fd.append("glb", file, file.name);
+      job = await api("/v1/bonemap/jobs/form", fd); glbUrl = URL.createObjectURL(file);
+    } else {
+      const uri = $("uri").value.trim();
+      job = await api("/v1/bonemap/jobs", { ...params, glb: uri }); glbUrl = uriToUrl(uri);
+    }
+    await follow(job, glbUrl);
+  } catch (e) { showErr(e.message); }
+  updateGo();
+};
+
+async function follow(job, glbUrl) {
+  $("progress").hidden = false; $("viewEmpty").hidden = true;
+  const t0 = Date.now();
+  while (!["done", "failed", "cancelled"].includes(job.status)) {
+    $("pTitle").textContent = job.stage ? `${job.stage}…` : job.status; $("pBar").style.width = `${Math.round(job.progress * 100)}%`;
+    $("pTime").textContent = fmtS(Date.now() - t0);
+    await new Promise((r) => setTimeout(r, 150));
+    job = await api(`/v1/bonemap/jobs/${job.id}`);
+  }
+  $("progress").hidden = true;
+  await show(job, glbUrl);
+  loadHistory();
+}
+
+async function show(job, glbUrl) {
+  showErr(job.status === "done" ? "" : (job.error ? `${job.error.code}: ${job.error.message}` : job.status));
+  report = null; edit = null; bones = []; selected = null; highlight = null;
+  if (job.files.includes("report.json")) {
+    const r = await fetch(job.urls["report.json"], { headers: authHeaders() });
+    if (r.ok) report = await r.json();
+  }
+  if (glbUrl === undefined) glbUrl = typeof job.params?.glb === "string" && job.params.glb.startsWith("core://") ? uriToUrl(job.params.glb) : null;
+  await loadModel(glbUrl);
+  $("viewEmpty").hidden = !!report; $("vtag").hidden = !report;
+  if (!report) { renderMap(); return; }
+  bones = report.bones; edit = structuredClone(report.map || {});
+  buildMarkers(); paint(); renderMap();
+  $("vtag").textContent = `${bones.length} bones · ${report.method}`;
+  $("hashTag").textContent = report.skeleton_hash.slice(0, 12);
+  $("sHum").innerHTML = report.is_humanoid ? '<span class="ok">yes</span>' : '<span class="bad">no</span>';
+  $("sConf").innerHTML = `<span class="${report.needs_review ? "warnc" : "ok"}">${report.confidence.toFixed(2)}</span>`;
+  $("sRest").textContent = report.is_humanoid ? `${report.rest.pose} · ${Math.round(report.rest.arm_angle_deg)}°` : "–";
+  $("sScale").textContent = report.scale?.ratio && report.is_humanoid ? `×${report.scale.ratio.toFixed(2)}` : "–";
+  const kv = { job: job.id, method: report.method, forward: report.forward, "saved fix": report.override || "none",
+    "rig labels": report.glb?.rig_labels || "computed", time: fmtS(job.timings?.job_ms), reason: report.reason || "" };
+  $("kv").innerHTML = Object.entries(kv).filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  $("notes").hidden = !report.notes.length;
+  $("notes").innerHTML = `<ul>${report.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`;
+  $("dls").hidden = false;
+  $("dls").innerHTML = job.files.map((f) => `<a class="btn sm" href="${job.urls[f]}?download=true" download>${esc(f)}</a>`).join("")
+    + (job.files.includes("bonemap.json") ? `<button class="btn sm ghost" id="copyUri">Copy URI</button>` : "");
+  const cu = $("copyUri"); if (cu) cu.onclick = () => { navigator.clipboard?.writeText(job.uris["bonemap.json"]); toast("Copied " + job.uris["bonemap.json"]); };
+  $("saveBtn").disabled = false; $("undoBtn").disabled = true;
+  try { await api(`/v1/bonemap/overrides/${report.skeleton_hash}`); $("forgetBtn").hidden = false; } catch { $("forgetBtn").hidden = true; }
+}
+
+// ---------------------------------------------------------------- history, recent rigs, server
+async function loadHistory() {
+  try {
+    const { jobs } = await api("/v1/bonemap/jobs?limit=24");
+    $("hist").innerHTML = jobs.length ? jobs.map((j) => `<button class="hi" data-job="${j.id}"><span class="ph">${j.status === "done" ? "🦴" : j.status === "failed" ? "✕" : "…"}</span>
+      <span class="ht">${esc(j.params?.name || (j.params?.glb || "").split("/").slice(-3).join("/") || j.id)}</span>
+      <span class="hs ${j.status}">${j.status === "done" ? (j.stats?.confidence ?? 0).toFixed(2) + " · " + (j.stats?.method || "") : j.error?.code || j.status}</span></button>`).join("")
+      : '<div class="hint">No jobs yet.</div>';
+  } catch { /* service off: refreshServer says so */ }
+}
+$("hist").onclick = async (e) => { const b = e.target.closest("[data-job]"); if (b) { try { await show(await api(`/v1/bonemap/jobs/${b.dataset.job}`)); } catch (er) { showErr(er.message); } } };
+$("histRefresh").onclick = loadHistory;
+async function loadRigs() {
+  try {
+    const { jobs } = await api("/v1/rig/jobs?limit=12");
+    const done = jobs.filter((j) => j.status === "done" && (j.files || []).includes("rigged.glb"));
+    $("rigPick").hidden = !done.length;
+    $("rigList").innerHTML = done.map((j) => `<span style="cursor:pointer" data-rig="${j.id}"><b>${esc(j.name || j.id)}</b></span>`).join("");
+  } catch { $("rigPick").hidden = true; }
+}
+$("rigList").onclick = (e) => { const b = e.target.closest("[data-rig]"); if (b) { setFile(null); $("uri").value = `core://rig/jobs/${b.dataset.rig}/rigged.glb`; updateGo(); } };
+async function refreshServer() {
+  try {
+    const s = await api("/v1/bonemap/status");
+    $("connDot").className = "dot " + (s.state === "ready" ? "ok" : s.state === "error" ? "err" : "wait");
+    $("connText").textContent = s.state === "ready" ? (s.running.length ? "working" : "ready") : s.state;
+    $("queueHint").textContent = s.queue ? `${s.queue} queued` : "";
+    $("modelMeta").textContent = `CPU · ${s.jobs?.done || 0} done`;
+  } catch (e) {
+    $("connDot").className = "dot err"; $("connText").textContent = e.status === 503 ? "service off" : e.status === 401 ? "API key rejected" : "unreachable";
+  }
+}
+refreshServer(); setInterval(refreshServer, 5000);
+loadHistory(); loadRigs();
+</script>
+</body>
+</html>

@@ -80,7 +80,7 @@ if ($MockOnly) {
   & $Py -m pip install @torchSpec --index-url "https://download.pytorch.org/whl/$Cuda"
   if ($LASTEXITCODE -ne 0) { throw "PyTorch install failed" }
   & $Py -m pip install -e ".[gpu]" @C
-  if ($LASTEXITCODE -ne 0) { throw "ClefServer install failed" }
+  if ($LASTEXITCODE -ne 0) { throw "CORE install failed" }
   Write-Host "Installing the content store's embedder (EmbeddingGemma 2 via sentence-transformers)" -ForegroundColor Cyan
   & $Py -m pip install -e ".[gpu,store]" @C
   if ($LASTEXITCODE -ne 0) { Write-Warning "Embedder install failed; the content store still stores uploads, it just can't embed them yet." }
@@ -96,13 +96,16 @@ if ($MockOnly) {
   if ($LASTEXITCODE -ne 0) { throw "torch/torchvision check failed; see the error above" }
 }
 
+if (Test-Path ".env") {
+  & $Py -m chs_server.migrate_env --quiet   # renames old CLEF_* settings to CHS_* (keeps .env.clef-backup)
+}
 if (-not (Test-Path ".env")) {
   Copy-Item ".env.example" ".env"
-  if ($MockOnly) { (Get-Content ".env") -replace '^CLEF_MOCK=false', 'CLEF_MOCK=true' | Set-Content ".env" }
+  if ($MockOnly) { (Get-Content ".env") -replace '^CHS_MOCK=false', 'CHS_MOCK=true' | Set-Content ".env" }
   Write-Host "Created .env from .env.example" -ForegroundColor Cyan
-} elseif (-not $MockOnly -and (Select-String -Path ".env" -Pattern '^CLEF_MOCK=true' -Quiet)) {
-  (Get-Content ".env") -replace '^CLEF_MOCK=true', 'CLEF_MOCK=false' | Set-Content ".env"
-  Write-Host "Switched CLEF_MOCK to false in .env (full GPU install)" -ForegroundColor Cyan
+} elseif (-not $MockOnly -and (Select-String -Path ".env" -Pattern '^CHS_MOCK=true' -Quiet)) {
+  (Get-Content ".env") -replace '^CHS_MOCK=true', 'CHS_MOCK=false' | Set-Content ".env"
+  Write-Host "Switched CHS_MOCK to false in .env (full GPU install)" -ForegroundColor Cyan
 }
 Write-Host ""
 Write-Host "Done. Next:" -ForegroundColor Green

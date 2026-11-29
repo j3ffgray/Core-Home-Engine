@@ -2,7 +2,7 @@
 
     .venv\\Scripts\\python -m pytest tests -q
 
-The real models are covered by the GPU self-test: ``python -m clef_server.selftest``.
+The real models are covered by the GPU self-test: ``python -m chs_server.selftest``.
 """
 
 from __future__ import annotations
@@ -21,15 +21,15 @@ LOCAL = ("127.0.0.1", 50000)
 
 def make_client(**env: str) -> TestClient:
     os.environ.update({
-        "CLEF_MOCK": "true", "CLEF_API_KEY": "", "CLEF_ADMIN_KEY": "", "CLEF_AMARAN_ENABLED": "false",
-        "CLEF_HA_ENABLED": "false", "CLEF_STORE_ENABLED": "false", "CLEF_MODEL_ENABLED": "false",
-        "CLEF_TRACK_ENABLED": "true", "CLEF_IMAGE_ENABLED": "true",
-        "CLEF_DATA_DIR": tempfile.mkdtemp(prefix="clefserver-test-"), **env,
+        "CHS_MOCK": "true", "CHS_API_KEY": "", "CHS_ADMIN_KEY": "", "CHS_AMARAN_ENABLED": "false",
+        "CHS_HA_ENABLED": "false", "CHS_STORE_ENABLED": "false", "CHS_CLEF_ENABLED": "false",
+        "CHS_TRACK_ENABLED": "true", "CHS_IMAGE_ENABLED": "true",
+        "CHS_DATA_DIR": tempfile.mkdtemp(prefix="clefserver-test-"), **env,
     })
-    from clef_server.config import get_settings
+    from chs_server.config import get_settings
 
     get_settings.cache_clear()
-    from clef_server.main import app
+    from chs_server.main import app
 
     return TestClient(app, client=LOCAL)
 
@@ -148,8 +148,8 @@ def test_track_policy_all_keeps_every_frame(tc):
 def test_track_sessions_batch_together():
     import asyncio
 
-    from clef_server.config import Settings
-    from clef_server.track.engine import Frame, MockTrackEngine, decode_frame
+    from chs_server.config import Settings
+    from chs_server.track.engine import Frame, MockTrackEngine, decode_frame
 
     async def scenario():
         engine = MockTrackEngine(Settings(mock=True, track_warmup=False))
@@ -171,7 +171,7 @@ def test_track_sessions_batch_together():
 
 
 def test_bucket_and_coordinates():
-    from clef_server.track.engine import COORD, Frame, Session, bucket_for
+    from chs_server.track.engine import COORD, Frame, Session, bucket_for
 
     assert [bucket_for(n, 1024) for n in (1, 16, 17, 64, 65, 1024)] == [16, 16, 64, 64, 256, 1024]
     with pytest.raises(Exception):
@@ -298,8 +298,8 @@ def _fake_torch(**kw):
 def test_require_free_refuses_a_model_that_wont_fit():
     import types
 
-    from clef_server.config import Settings
-    from clef_server.gpu import GpuMemoryError, require_free
+    from chs_server.config import Settings
+    from chs_server.gpu import GpuMemoryError, require_free
 
     cuda = types.SimpleNamespace(type="cuda", index=0)
     settings = Settings(gpu_memory_fraction=0.95)
@@ -318,8 +318,8 @@ def test_require_free_refuses_a_model_that_wont_fit():
 def test_prepare_cuda_caps_the_allocator_once():
     import types
 
-    from clef_server import gpu
-    from clef_server.config import Settings
+    from chs_server import gpu
+    from chs_server.config import Settings
 
     gpu._capped.clear()
     torch = _fake_torch(free_gb=20)
@@ -338,7 +338,7 @@ def test_event_streams_end_when_the_server_stops():
     import asyncio
     import types
 
-    from clef_server import api_lights, lifecycle
+    from chs_server import api_lights, lifecycle
 
     class Amaran:
         def subscribe(self):
@@ -384,7 +384,7 @@ def test_event_streams_end_when_the_server_stops():
 def test_gpu_overview_endpoint(tc):
     body = tc.get("/v1/system/gpu").json()
     by_id = {r["id"]: r for r in body["services"]}
-    assert set(by_id) == {"clef", "lights", "ha", "store", "track", "image", "mesh"} - {"lights", "ha"}
+    assert set(by_id) == {"clef", "lights", "ha", "store", "track", "image", "mesh", "rig"} - {"lights", "ha"}
     assert body["card"]["available"] is False and "mock" in body["card"]["reason"]  # no torch in mock mode
     assert by_id["track"]["state"] == "running" and by_id["track"]["unit"] == "frames"
     assert by_id["clef"]["state"] == "stopped" and by_id["clef"]["per_s"] is None

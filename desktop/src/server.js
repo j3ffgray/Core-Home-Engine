@@ -9,10 +9,10 @@ const { spawn } = require("node:child_process");
 
 const DEFAULT_PORT = 8080;
 
-/** True when `dir` holds a CORE server checkout (the clef_server package). */
+/** True when `dir` holds a CORE server checkout (the chs_server package). */
 function isServerDir(dir) {
   try {
-    return !!dir && fs.statSync(path.join(dir, "clef_server", "__main__.py")).isFile();
+    return !!dir && fs.statSync(path.join(dir, "chs_server", "__main__.py")).isFile();
   } catch {
     return false;
   }
@@ -59,8 +59,8 @@ function serverConfig(dir, env = process.env) {
     const v = env[name] !== undefined ? env[name] : file[name];
     return v === undefined || String(v).trim() === "" ? null : String(v).trim();
   };
-  const port = parseInt(get("CLEF_PORT") || "", 10) || DEFAULT_PORT;
-  const host = get("CLEF_HOST") || "0.0.0.0";
+  const port = parseInt(get("CHS_PORT") || get("CLEF_PORT") || "", 10) || DEFAULT_PORT;  // CLEF_*: names before the CHS_ rename
+  const host = get("CHS_HOST") || get("CLEF_HOST") || "0.0.0.0";
   // A wildcard bind is reached on loopback, which also counts as "this PC" for admin actions.
   const connectHost = ["0.0.0.0", "::", "[::]", "", "localhost"].includes(host) ? "127.0.0.1" : host;
   const urlHost = connectHost.includes(":") && !connectHost.startsWith("[") ? `[${connectHost}]` : connectHost;
@@ -69,8 +69,8 @@ function serverConfig(dir, env = process.env) {
     port,
     host,
     url: `http://${urlHost}:${port}`,
-    apiKey: get("CLEF_API_KEY"),
-    adminKey: get("CLEF_ADMIN_KEY"),
+    apiKey: get("CHS_API_KEY") || get("CLEF_API_KEY"),
+    adminKey: get("CHS_ADMIN_KEY") || get("CLEF_ADMIN_KEY"),
   };
 }
 
@@ -145,8 +145,8 @@ class LogTail {
   tail(n = 40) { return this.lines.slice(-n).concat(this.partial ? [this.partial] : []); }
 }
 
-/** Start `python -m clef_server` in `dir`. Output goes to the returned LogTail and to logs/CORE.desktop.log. */
-function startServer({ python, dir, args = ["-m", "clef_server"], env = process.env, onLine }) {
+/** Start `python -m chs_server` in `dir`. Output goes to the returned LogTail and to logs/CORE.desktop.log. */
+function startServer({ python, dir, args = ["-m", "chs_server"], env = process.env, onLine }) {
   const log = new LogTail();
   let file = null;
   try {
@@ -155,7 +155,7 @@ function startServer({ python, dir, args = ["-m", "clef_server"], env = process.
   } catch { /* logging to a file is a convenience */ }
   const child = spawn(python, args, {
     cwd: dir,
-    env: { ...env, PYTHONUNBUFFERED: "1", PYTHONIOENCODING: "utf-8", CLEF_WINDOWS_SERVICE: "" },
+    env: { ...env, PYTHONUNBUFFERED: "1", PYTHONIOENCODING: "utf-8", CHS_WINDOWS_SERVICE: "" },
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -231,10 +231,10 @@ function diagnose(lines) {
     return "A Python package is missing. Run setup.cmd (or: .venv\\Scripts\\python -m pip install -e .) in the CORE folder, then try again.";
   }
   if (/address already in use|error while attempting to bind|WinError 10048/i.test(text)) {
-    return "The port is already in use. Close the other program, or set CLEF_PORT in .env to a free port.";
+    return "The port is already in use. Close the other program, or set CHS_PORT in .env to a free port.";
   }
   if (/CUDA|cuda/.test(text) && /not available|no CUDA|Torch not compiled/i.test(text)) {
-    return "No CUDA GPU is available. Set CLEF_MOCK=true in .env to run without the model, or switch the Clef service off.";
+    return "No CUDA GPU is available. Set CHS_MOCK=true in .env to run without the model, or switch the Clef service off.";
   }
   return null;
 }

@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
-  Run ClefServer as a Windows service that starts with the PC (uses WinSW as the service wrapper).
+  Run CORE (Core Home Server) as a Windows service that starts with the PC (uses WinSW as the service wrapper).
 
 .DESCRIPTION
-  -Install    downloads WinSW into tools\winsw (once), registers the "ClefServer" service
+  -Install    downloads WinSW into tools\winsw (once), registers the "CoreHomeServer" service
               (automatic, delayed start, restarts itself if it crashes) and starts it.
+              Installing also removes the service under its old name, "ClefServer", if it's there.
   -Uninstall  stops and removes the service. Your .env, models and data are untouched.
   -Start / -Stop / -Restart / -Status
-  -Logs       shows the end of the service's log (logs\ClefServer.err.log holds the server log).
+  -Logs       shows the end of the service's log (logs\CoreHomeServer.err.log holds the server log).
               Add -Follow to keep printing new lines live until Ctrl+C (like tail -f).
 
   Install, Uninstall, Start, Stop and Restart need an elevated (Administrator) prompt; the script
@@ -29,11 +30,17 @@
 param(
   [switch]$Install, [switch]$Uninstall, [switch]$Start, [switch]$Stop, [switch]$Restart, [switch]$Status,
   [switch]$Logs, [switch]$Follow, [switch]$Account, [switch]$Pause, [switch]$NoPause,
-  [string]$Name = "ClefServer",
+  [string]$Name = "CoreHomeServer",
   [int]$Tail = 60
 )
 $ErrorActionPreference = "Stop"
 $ScriptParams = $PSBoundParameters
+$LegacyName = "ClefServer"  # the service's name before CORE moved to the CHS_ / chs_server naming
+if (-not $Install -and -not $PSBoundParameters.ContainsKey("Name") -and
+    -not (Get-Service -Name $Name -ErrorAction SilentlyContinue) -and (Get-Service -Name $LegacyName -ErrorAction SilentlyContinue)) {
+  Write-Host "Using the service under its old name, $LegacyName. Run service.cmd -Install once to move it to $Name." -ForegroundColor Yellow
+  $Name = $LegacyName
+}
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 $Py = Join-Path $Root ".venv\Scripts\python.exe"
@@ -87,11 +94,11 @@ function Write-Config {
 <service>
   <id>$Name</id>
   <name>$Name</name>
-  <description>ClefServer: Clef decisions, Amaran lights and the content store on http://localhost (see .env for the port).</description>
+  <description>CORE (Core Home Server): LAN services on http://localhost (see .env for the port).</description>
   <executable>$(& $esc $Py)</executable>
-  <arguments>-m clef_server</arguments>
+  <arguments>-m chs_server</arguments>
   <workingdirectory>$(& $esc $Root)</workingdirectory>
-  <env name="CLEF_WINDOWS_SERVICE" value="$Name"/>
+  <env name="CHS_WINDOWS_SERVICE" value="$Name"/>
   <env name="PYTHONUNBUFFERED" value="1"/>
   <env name="PYTHONIOENCODING" value="utf-8"/>
   <startmode>Automatic</startmode>
@@ -121,7 +128,7 @@ function Show-Status {
   Write-Host ("{0}: {1} (start mode: {2}, account: {3})" -f $Name, $svc.Status, $cim.StartMode, $cim.StartName)
   $port = 8080
   if (Test-Path ".env") {
-    $line = Select-String -Path ".env" -Pattern '^\s*CLEF_PORT\s*=\s*(\d+)' | Select-Object -First 1
+    $line = Select-String -Path ".env" -Pattern '^\s*(?:CHS|CLEF)_PORT\s*=\s*(\d+)' | Select-Object -First 1
     if ($line) { $port = [int]$line.Matches[0].Groups[1].Value }
   }
   try {
@@ -139,6 +146,19 @@ if ($Install) {
   if (-not (Test-Path $Py)) { throw "No .venv found. Run setup.cmd first." }
   Get-WinSW
   Write-Config
+  $legacy = Get-Service -Name $LegacyName -ErrorAction SilentlyContinue
+  if ($legacy -and $Name -ne $LegacyName) {
+    Write-Host "Removing the service under its old name, $LegacyName" -ForegroundColor Cyan
+    $legacyExe = Join-Path $ToolDir "$LegacyName.exe"
+    if (Test-Path $legacyExe) {
+      if ($legacy.Status -ne "Stopped") { & $legacyExe stop | Out-Host }
+      & $legacyExe uninstall | Out-Host
+    } else {
+      if ($legacy.Status -ne "Stopped") { Stop-Service -Name $LegacyName -Force }
+      & sc.exe delete $LegacyName | Out-Host
+    }
+    Start-Sleep -Seconds 2
+  }
   $existing = Get-Svc
   if ($existing) {
     Write-Host "Updating the existing $Name service" -ForegroundColor Cyan

@@ -1,4 +1,4 @@
-"""End-to-end tests: ClefServer <-> /v1/ha <-> fake Home Assistant, plus the admin key rules."""
+"""End-to-end tests: CORE <-> /v1/ha <-> fake Home Assistant, plus the admin key rules."""
 
 from __future__ import annotations
 
@@ -21,17 +21,17 @@ ADMIN = "admin-secret"
 def make_client(fake: FakeHA | None, *, token: str = TOKEN, admin_key: str = "", api_key: str = "",
                 client=LOCAL, data_dir: str | None = None, confirm: str = "1.5", url: str | None = None) -> TestClient:
     os.environ.update({
-        "CLEF_MOCK": "true", "CLEF_API_KEY": api_key, "CLEF_ADMIN_KEY": admin_key,
-        "CLEF_AMARAN_ENABLED": "false", "CLEF_STORE_ENABLED": "false",
-        "CLEF_HA_ENABLED": "true",
-        "CLEF_HA_URL": url if url is not None else (f"http://127.0.0.1:{fake.port}" if fake else ""),
-        "CLEF_HA_TOKEN": token, "CLEF_HA_TIMEOUT_S": "2", "CLEF_HA_RECONNECT_S": "0.2", "CLEF_HA_CONFIRM_S": confirm,
-        "CLEF_DATA_DIR": data_dir or tempfile.mkdtemp(prefix="clefserver-ha-"),
+        "CHS_MOCK": "true", "CHS_API_KEY": api_key, "CHS_ADMIN_KEY": admin_key,
+        "CHS_AMARAN_ENABLED": "false", "CHS_STORE_ENABLED": "false",
+        "CHS_HA_ENABLED": "true",
+        "CHS_HA_URL": url if url is not None else (f"http://127.0.0.1:{fake.port}" if fake else ""),
+        "CHS_HA_TOKEN": token, "CHS_HA_TIMEOUT_S": "2", "CHS_HA_RECONNECT_S": "0.2", "CHS_HA_CONFIRM_S": confirm,
+        "CHS_DATA_DIR": data_dir or tempfile.mkdtemp(prefix="clefserver-ha-"),
     })
-    from clef_server.config import get_settings
+    from chs_server.config import get_settings
 
     get_settings.cache_clear()
-    from clef_server.main import app
+    from chs_server.main import app
 
     return TestClient(app, client=client)
 
@@ -121,7 +121,7 @@ def test_read_only_and_control(tc, fake):
     assert fake.calls[-1]["target"] == {"entity_id": "light.desk_lamp"}
 
     # exposure is saved and survives a restart of the service
-    saved = json.loads((Path(os.environ["CLEF_DATA_DIR"]) / "homeassistant.json").read_text())
+    saved = json.loads((Path(os.environ["CHS_DATA_DIR"]) / "homeassistant.json").read_text())
     assert saved["entities"]["light.desk_lamp"]["exposure"] == "control"
     tc.post("/v1/services/ha/restart?wait=true")
     wait_connected(tc)
@@ -268,7 +268,7 @@ def test_unconfigured_and_switched_off():
     with make_client(None, token="", url="") as tc:
         svc = wait_for(lambda: (lambda s: s if s["state"] == "running" else None)(
             tc.get("/v1/services/ha").json()), message="service up")
-        assert svc["health"] == "warn" and "CLEF_HA_URL" in svc["summary"]
+        assert svc["health"] == "warn" and "CHS_HA_URL" in svc["summary"]
         tc.post("/v1/services/ha/stop?wait=true")
         r = tc.get("/v1/ha/entities")
         assert r.status_code == 503 and r.json()["error"]["code"] == "ha_unavailable"
@@ -321,7 +321,7 @@ def test_no_admin_key_means_this_pc_only(fake):
     with make_client(fake, client=LAN, data_dir=data_dir) as tc:
         wait_connected(tc)
         r = expose(tc, "light.desk_lamp", "control")
-        assert r.status_code == 403 and "CLEF_ADMIN_KEY" in r.json()["detail"]["message"]
+        assert r.status_code == 403 and "CHS_ADMIN_KEY" in r.json()["detail"]["message"]
         assert tc.post("/v1/services/ha/stop").status_code == 403
     with make_client(fake, client=LOCAL, data_dir=data_dir) as tc:
         wait_connected(tc)

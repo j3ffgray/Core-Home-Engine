@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE Kimodo motion</title>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --panel-2: #f1efea; --line: #e2dfd8; --line-2: #cfcbc2;
+  --ink: #1d1c1a; --ink-2: #57544e; --ink-3: #8a867e;
+  --accent: #c2410c; --accent-soft: #fbe6da; --accent-ink: #ffffff;
+  --good: #15803d; --good-soft: #dcf2e3; --warn: #a16207; --warn-soft: #fbf0cf; --bad: #b91c1c; --bad-soft: #fbe0e0;
+  --bar: #e9e6df;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+    --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+    --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+    --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+    --bar: #2d2b28;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+  --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+  --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+  --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+  --bar: #2d2b28;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.mono, code { font-family: var(--mono); font-size: 12.5px; }
+a { color: inherit; }
+
+header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1400px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.brand { font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.brand .clef { font-size: 22px; line-height: 1; color: var(--accent); }
+.brand .core { background: #0a1430; color: #39ff14; font-style: italic; font-weight: 800; font-size: 15px; line-height: 1; letter-spacing: .08em; padding: 6px 9px; border-radius: 6px; }
+.brand small { color: var(--ink-3); font-weight: 450; }
+.spacer { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.dot.ok { background: var(--good); } .dot.wait { background: var(--warn); } .dot.err { background: var(--bad); }
+textarea, input[type=text], input[type=number], input[type=password], select { width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; outline: none; }
+textarea { resize: vertical; font-size: 13.5px; line-height: 1.5; }
+textarea:focus, input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.btn { border: 1px solid var(--line-2); background: var(--panel); border-radius: 7px; padding: 6px 12px; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: var(--panel-2); }
+.btn.sm { padding: 3px 9px; font-size: 12.5px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.ghost:hover { background: var(--panel-2); color: var(--ink); }
+.btn:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel); padding: 4px 11px; cursor: pointer; font-size: 12.5px; }
+.seg button + button { border-left: 1px solid var(--line-2); }
+.seg button.on { background: var(--ink); color: var(--bg); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hint { color: var(--ink-3); font-size: 12px; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+main { max-width: 1500px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.card > .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.card > .hd h2 { font-size: 13px; margin: 0; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.card > .bd { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.stat { background: var(--panel-2); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+.stat .k { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.stat .v { font: 600 17px/1.2 var(--mono); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat .v small { font-size: 11.5px; color: var(--ink-3); font-weight: 450; }
+.bars { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bar); }
+.bars i { display: block; height: 100%; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink-3); }
+.legend b { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.drop { border: 1.5px dashed var(--line-2); border-radius: 9px; padding: 12px; text-align: center; color: var(--ink-3); cursor: pointer; font-size: 13px; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.kvs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; font-size: 12.5px; }
+.kvs dt { color: var(--ink-3); } .kvs dd { margin: 0; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.slow { background: var(--warn-soft); color: var(--ink); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
+.err { background: var(--bad-soft); color: var(--bad); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
+.seedrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+.toast.on { opacity: 1; }
+@media (max-width: 980px) { main { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.viewer { position: relative; height: min(62vh, 640px); min-height: 360px; border-radius: 0 0 12px 12px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 35%, var(--panel) 0%, var(--panel-2) 75%); }
+.viewer canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.viewer .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ink-3); padding: 40px; pointer-events: none; }
+.progress { position: absolute; left: 14px; right: 14px; bottom: 14px; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(6px);
+  border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ptop { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.pbar { height: 6px; border-radius: 3px; background: var(--bar); overflow: hidden; }
+.pbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .5s ease; }
+.stages { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
+.stages span { padding: 2px 8px; border-radius: 999px; background: var(--panel-2); color: var(--ink-3); }
+.stages span.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.stages span.done { color: var(--good); }
+.imgbox { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--panel-2); border-radius: 9px; padding: 6px; }
+.imgbox img { width: 72px; height: 72px; object-fit: contain; border-radius: 6px; background: repeating-conic-gradient(var(--line) 0 25%, var(--panel) 0 50%) 0 0 / 12px 12px; }
+.imgbox .meta { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
+.imgbox .meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.seen { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 10px; }
+.seen figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.seen img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(var(--panel-2) 0 25%, var(--panel) 0 50%) 0 0 / 16px 16px; border: 1px solid var(--line); }
+.seen figcaption { font-size: 11.5px; color: var(--ink-3); }
+.seen .hint { grid-column: 1 / -1; }
+.hist { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.hi { display: flex; flex-direction: column; gap: 3px; padding: 5px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); cursor: pointer; text-align: left; min-width: 0; }
+.hi:hover { border-color: var(--line-2); background: var(--panel-2); }
+.hi.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.hi img, .hi .ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--panel-2); display: block; }
+.hi .ht { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hi .hs { font: 11px var(--mono); color: var(--ink-3); }
+.hi .hs.failed { color: var(--bad); } .hi .hs.running, .hi .hs.queued { color: var(--warn); }
+label.f .seg { align-self: flex-start; }
+@media (max-width: 980px) { .viewer { height: 56vh; } }
+</style>
+<script>if (window.self !== window.top) document.documentElement.classList.add("embedded");</script>
+<style>
+html.embedded .brand, html.embedded #apiKey, html.embedded .navlink, html.embedded #themeBtn { display: none !important; }
+html.embedded body { background: transparent; }
+</style>
+<style>
+.mlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.mlist button { display: flex; flex-direction: column; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; text-align: left; min-width: 0; }
+.mlist button:hover { border-color: var(--accent); }
+.mlist img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 5px; background: var(--panel-2); }
+.mlist span { font: 10.5px var(--mono); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chains { display: flex; flex-wrap: wrap; gap: 5px; }
+.chains span { font: 11.5px var(--mono); padding: 2px 8px; border-radius: 999px; background: var(--panel-2); }
+.chains span b { font-weight: 600; }
+.dls { display: flex; flex-wrap: wrap; gap: 6px; }
+.note { background: var(--panel-2); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; color: var(--ink-2); }
+.hi .ph { display: flex; align-items: center; justify-content: center; font-size: 28px; color: var(--ink-3); }
+#err { white-space: pre-wrap; }
+.vtag { position: absolute; top: 12px; left: 14px; font-size: 12px; background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--ink-2); }
+</style>
+<style>
+.tl { display: flex; flex-direction: column; gap: 6px; }
+.tlrow { display: grid; grid-template-columns: 18px minmax(0, 1fr) 74px auto; gap: 6px; align-items: start; }
+.tlrow .n { font: 11px var(--mono); color: var(--ink-3); padding-top: 9px; text-align: right; }
+.tlrow textarea { min-height: 38px; }
+.tlbar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--bar); }
+.tlbar i { display: block; height: 100%; border-right: 1px solid var(--panel); }
+.keys { display: flex; flex-direction: column; gap: 4px; }
+.key { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.key:hover { border-color: var(--accent); }
+.key .t { font: 600 12px var(--mono); }
+.key .u { font: 11.5px var(--mono); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key .m { font: 11px var(--mono); color: var(--ink-3); }
+.player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.samples { display: inline-flex; gap: 4px; }
+.samples button { border: 1px solid var(--line-2); background: var(--panel); border-radius: 6px; padding: 2px 9px; cursor: pointer; font: 12px var(--mono); }
+.samples button.on { background: var(--ink); color: var(--bg); }
+.hi .ph { display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--ink-3); aspect-ratio: 2; }
+.ticks { position: relative; height: 10px; margin: 0 2px; }
+.ticks i { position: absolute; top: 0; width: 2px; height: 10px; background: var(--accent); border-radius: 1px; transform: translateX(-1px); }
+.vtag { position: absolute; top: 12px; left: 14px; font-size: 12px; background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--ink-2); max-width: calc(100% - 28px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#err { white-space: pre-wrap; }
+.dls { display: flex; flex-wrap: wrap; gap: 6px; }
+.note { background: var(--panel-2); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><span class="core">CORE</span> <small>Kimodo motion</small></div>
+    <span class="pill"><span class="dot" id="connDot"></span><span id="connText">connecting…</span></span>
+    <span class="hint" id="modelMeta"></span>
+    <div class="spacer"></div>
+    <input type="password" id="apiKey" placeholder="CORE API key (optional)" style="width:200px" autocomplete="off">
+    <a class="btn ghost sm navlink" href="/">Console</a>
+    <a class="btn ghost sm navlink" href="/docs#/kimodo" target="_blank" rel="noopener">API docs ↗</a>
+    <button class="btn ghost sm" id="themeBtn" title="Toggle light/dark">Theme</button>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <div class="hd"><h2>Prompts</h2><div class="spacer"></div><span class="hint mono" id="tlTotal"></span></div>
+      <div class="bd">
+        <div class="tl" id="tl"></div>
+        <div class="tlbar" id="tlBar"></div>
+        <div class="row">
+          <button class="btn sm" id="addRow">+ Prompt</button>
+          <span class="hint">Prompts follow each other, blending over a few frames. Describe one person's body motion.</span>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="goBtn">Generate</button>
+          <button class="btn" id="cancelBtn" hidden>Cancel</button>
+          <span class="hint" id="queueHint"></span>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Options</h2></div>
+      <div class="bd">
+        <div class="grid2">
+          <label class="f">Samples
+            <select id="samples"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+          </label>
+          <label class="f">Seed
+            <div class="seedrow"><input type="number" id="seed" value="0" min="0"><button class="btn sm" id="diceBtn" title="Random seed">🎲</button></div>
+          </label>
+          <label class="f">Key poses
+            <select id="keysMode"><option value="auto">auto (settled frames)</option><option value="times">at times…</option><option value="none">none</option></select>
+          </label>
+          <label class="f">Diffusion steps
+            <input type="number" id="steps" placeholder="default" min="1" max="1000">
+          </label>
+        </div>
+        <label class="f" id="keyTimesBox" hidden>Key times (seconds, comma separated)<input type="text" id="keyTimes" placeholder="0, 1.5, 3"></label>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="bvh"> Also write a BVH</label>
+          <label class="check" title="Kimodo's foot-skate and constraint clean-up"><input type="checkbox" id="post" checked> Post-processing</label>
+        </div>
+        <details><summary class="hint">Constraints (Kimodo constraints.json)</summary>
+          <textarea id="constraints" rows="5" class="mono" placeholder='[{"type": "root2d", "frame_indices": [0, 89], "smooth_root_2d": [[0, 0], [0, 3]]}]'></textarea>
+          <div class="hint">Frame numbers at 30 fps. Root paths (root2d), full-body poses (fullbody) and hands/feet (left-hand, right-foot, …), as saved by Kimodo's demo.</div>
+        </details>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Server</h2><div class="spacer"></div><button class="btn sm ghost" id="srvRefresh">Refresh</button></div>
+      <div class="bd"><dl class="kvs" id="srv"><dt>status</dt><dd>–</dd></dl></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <div class="hd"><h2>Motion</h2><span class="hint mono" id="outMeta"></span><div class="spacer"></div>
+        <span class="samples" id="sampleBtns"></span>
+        <label class="check"><input type="checkbox" id="follow" checked> Follow</label>
+        <label class="check"><input type="checkbox" id="trail"> Root path</label>
+        <button class="btn sm ghost" id="resetView">Reset view</button></div>
+      <div class="viewer" id="viewer">
+        <canvas id="cv"></canvas>
+        <span class="vtag" id="vtag" hidden></span>
+        <div class="empty" id="viewEmpty"><span>Write a prompt on the left ("A person walks forward, then sits down.") and press <b>Generate</b>.</span></div>
+        <div class="progress" id="progress" hidden>
+          <div class="ptop"><b id="pTitle">Working…</b><span class="hint mono" id="pTime"></span></div>
+          <div class="pbar"><i id="pBar"></i></div>
+          <div class="stages" id="pStages"></div>
+        </div>
+      </div>
+      <div class="bd">
+        <div class="player">
+          <button class="btn sm" id="playBtn" disabled>❚❚</button>
+          <div><input type="range" id="scrub" min="0" max="0" value="0" step="1" disabled><div class="ticks" id="ticks"></div></div>
+          <span class="hint mono" id="clock">0.00 s</span>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="bd">
+        <div class="stats">
+          <div class="stat"><div class="k">Time</div><div class="v" id="sTime">–</div></div>
+          <div class="stat"><div class="k">Length</div><div class="v" id="sLen">–</div></div>
+          <div class="stat"><div class="k">Frames</div><div class="v" id="sFrames">–</div></div>
+          <div class="stat"><div class="k">Seed</div><div class="v" id="sSeed">–</div></div>
+        </div>
+        <div><div class="bars" id="bars"></div><div class="legend" style="margin-top:6px" id="legend"></div></div>
+        <div id="keysBox" hidden>
+          <div class="hint" style="margin-bottom:6px">Key poses (keys.json, core-posekeys): click one to see it; each points at its frame of the motion</div>
+          <div class="keys" id="keys"></div>
+        </div>
+        <div id="notes" class="note" hidden></div>
+        <div class="dls" id="dls" hidden></div>
+        <div id="err" class="err" hidden></div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Recent</h2><span class="hint" id="histCount"></span><div class="spacer"></div><button class="btn sm ghost" id="histRefresh">Refresh</button></div>
+      <div class="bd"><div class="hist" id="hist"><div class="hint">No motions yet.</div></div></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script type="importmap">{ "imports": { "three": "/static/vendor/three/three.module.min.js", "three/addons/": "/static/vendor/three/addons/" } }</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("clef." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("clef." + k, JSON.stringify(v)); } catch {} },
+};
+const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); };
+const fmtS = (ms) => ms == null ? "–" : ms < 10000 ? (ms / 1000).toFixed(1) + " s" : ms < 120000 ? Math.round(ms / 1000) + " s" : (ms / 60000).toFixed(1) + " min";
+
+// ---------------------------------------------------------------- theme + key
+const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme(store.get("theme", null));
+$("themeBtn").onclick = () => {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = document.documentElement.dataset.theme || (dark ? "dark" : "light");
+  const next = cur === "dark" ? "light" : "dark"; applyTheme(next); store.set("theme", next);
+};
+$("apiKey").value = store.get("apiKey", "");
+$("apiKey").addEventListener("change", () => { store.set("apiKey", $("apiKey").value.trim()); refreshServer(); loadHistory(); });
+window.addEventListener("storage", (e) => {
+  if (e.key === "clef.theme") applyTheme(store.get("theme", null));
+  if (e.key === "clef.apiKey") { $("apiKey").value = store.get("apiKey", ""); refreshServer(); loadHistory(); }
+});
+const key = () => $("apiKey").value.trim();
+const withKey = (url) => key() ? url + (url.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(key()) : url;
+async function api(path, body, method) {
+  const headers = key() ? { "X-API-Key": key() } : {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { method: method || (body === undefined ? "GET" : "POST"), headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error?.message || data.detail?.message || data.detail?.[0]?.msg || `HTTP ${res.status}`); e.status = res.status; throw e; }
+  return data;
+}
+
+// ---------------------------------------------------------------- reading core-motion (.npz) in the browser
+async function inflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function readZip(buf) {
+  const v = new DataView(buf), u8 = new Uint8Array(buf), files = {};
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("not a zip file");
+  let p = v.getUint32(eocd + 16, true);
+  const n = v.getUint16(eocd + 10, true);
+  for (let k = 0; k < n; k++) {
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
+    const nameLen = v.getUint16(p + 28, true), extraLen = v.getUint16(p + 30, true), commentLen = v.getUint16(p + 32, true);
+    const local = v.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nameLen));
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const raw = u8.slice(start, start + csize);
+    files[name] = method === 8 ? await inflate(raw) : raw;
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return files;
+}
+function readNpy(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const major = bytes[6], hlen = major === 1 ? v.getUint16(8, true) : v.getUint32(8, true), off = major === 1 ? 10 : 12;
+  const header = new TextDecoder().decode(bytes.subarray(off, off + hlen));
+  const descr = /'descr':\s*'([^']+)'/.exec(header)[1];
+  const shape = /'shape':\s*\(([^)]*)\)/.exec(header)[1].split(",").map((s) => s.trim()).filter(Boolean).map(Number);
+  const body = bytes.slice(off + hlen);
+  const kind = descr.slice(1);
+  let data;
+  if (kind === "f4") data = new Float32Array(body.buffer);
+  else if (kind === "f8") data = new Float64Array(body.buffer);
+  else if (kind === "i4") data = new Int32Array(body.buffer);
+  else if (kind === "i8") data = Array.from(new BigInt64Array(body.buffer), Number);
+  else if (kind.startsWith("U")) {  // fixed-width UTF-32 strings
+    const w = Number(kind.slice(1)), u32 = new Uint32Array(body.buffer), out = [];
+    const count = shape.reduce((a, b) => a * b, 1);
+    for (let i = 0; i < count; i++) out.push(String.fromCodePoint(...Array.from(u32.subarray(i * w, (i + 1) * w)).filter((c) => c)));
+    data = out;
+  } else throw new Error("unsupported npy type " + descr);
+  return { shape, data };
+}
+async function loadMotion(url) {
+  const res = await fetch(withKey(url));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const files = await readZip(await res.arrayBuffer());
+  const get = (n) => readNpy(files[n + ".npy"]);
+  const local = get("local_rot"), root = get("root_pos");
+  return { fps: get("fps").data[0], names: get("joint_names").data, parents: Array.from(get("parents").data),
+           rest: get("rest_local_pos").data, local: local.data, root: root.data, T: local.shape[0], J: local.shape[1],
+           contacts: files["foot_contacts.npy"] ? get("foot_contacts").data : null, meta: JSON.parse(get("meta").data[0] || "{}") };
+}
+
+// ---------------------------------------------------------------- viewer: a stick figure
+const canvas = $("cv");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2.2));
+const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 200);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+const grid = new THREE.GridHelper(20, 40, 0x888888, 0x888888);
+grid.material.transparent = true; grid.material.opacity = 0.2;
+scene.add(grid);
+const axes = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.002, 0), 0.5, 0xc2410c, 0.08, 0.05);
+scene.add(axes);  // +Z: where the character faces at the start
+let fig = null; // {m, bones, joints, lines, trail, t, playing}
+let anim = { t: 0, playing: true };
+function resize() {
+  const r = $("viewer").getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe($("viewer"));
+resize();
+function resetView() { camera.position.set(2.6, 1.7, 3.6); controls.target.set(0, 0.9, 0); controls.update(); }
+resetView();
+$("resetView").onclick = resetView;
+
+const LEFT = /^Left/, RIGHT = /^Right/;
+function buildFigure(m) {
+  clearFigure();
+  const group = new THREE.Group();
+  const pairs = [];
+  for (let j = 1; j < m.J; j++) pairs.push([m.parents[j], j]);
+  const pos = new Float32Array(pairs.length * 6), col = new Float32Array(pairs.length * 6);
+  const cL = new THREE.Color(0x1c7ed6), cR = new THREE.Color(0xc2410c), cC = new THREE.Color(0x868e96);
+  pairs.forEach(([, j], i) => { const c = LEFT.test(m.names[j]) ? cL : RIGHT.test(m.names[j]) ? cR : cC; for (const k of [0, 3]) col.set([c.r, c.g, c.b], i * 6 + k); });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 }));
+  group.add(lines);
+  const ball = new THREE.SphereGeometry(0.018, 10, 8);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x57544e, roughness: 0.6 });
+  const contactMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
+  const joints = [];
+  for (let j = 0; j < m.J; j++) { const s = new THREE.Mesh(ball, mat); if (m.names[j] === "Head") s.scale.setScalar(3.5); group.add(s); joints.push(s); }
+  const trailGeo = new THREE.BufferGeometry();
+  const tp = new Float32Array(m.T * 3);
+  for (let t = 0; t < m.T; t++) tp.set([m.root[t * 3], 0.003, m.root[t * 3 + 2]], t * 3);
+  trailGeo.setAttribute("position", new THREE.BufferAttribute(tp, 3));
+  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xc2410c, transparent: true, opacity: 0.6 }));
+  scene.add(group); scene.add(trail);
+  const contactIdx = ["LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase"].map((n) => m.names.indexOf(n));
+  fig = { m, group, pairs, lines, joints, trail, mat, contactMat, contactIdx, world: new Float32Array(m.J * 3),
+          q: Array.from({ length: m.J }, () => new THREE.Quaternion()) };
+  anim = { t: 0, playing: true };
+  $("scrub").max = String(m.T - 1); $("scrub").disabled = false; $("playBtn").disabled = false;
+  $("viewEmpty").hidden = true;
+  pose(0);
+}
+function clearFigure() {
+  if (!fig) return;
+  scene.remove(fig.group); scene.remove(fig.trail);
+  fig.group.traverse((o) => { o.geometry?.dispose(); });
+  fig = null;
+}
+const tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3();
+function pose(frame) {
+  if (!fig) return;
+  const { m, q, world } = fig;
+  const f = Math.max(0, Math.min(m.T - 1, frame));
+  for (let j = 0; j < m.J; j++) {
+    const o = (f * m.J + j) * 4;
+    tmpQ.set(m.local[o], m.local[o + 1], m.local[o + 2], m.local[o + 3]);
+    const p = m.parents[j];
+    if (p < 0) { q[j].copy(tmpQ); world.set([m.root[f * 3], m.root[f * 3 + 1], m.root[f * 3 + 2]], 0); continue; }
+    tmpV.set(m.rest[j * 3], m.rest[j * 3 + 1], m.rest[j * 3 + 2]).applyQuaternion(q[p]);
+    world.set([world[p * 3] + tmpV.x, world[p * 3 + 1] + tmpV.y, world[p * 3 + 2] + tmpV.z], j * 3);
+    q[j].multiplyQuaternions(q[p], tmpQ);
+  }
+  const pos = fig.lines.geometry.attributes.position.array;
+  fig.pairs.forEach(([a, b], i) => { pos.set(world.subarray(a * 3, a * 3 + 3), i * 6); pos.set(world.subarray(b * 3, b * 3 + 3), i * 6 + 3); });
+  fig.lines.geometry.attributes.position.needsUpdate = true;
+  fig.lines.geometry.computeBoundingSphere();
+  for (let j = 0; j < m.J; j++) fig.joints[j].position.set(world[j * 3], world[j * 3 + 1], world[j * 3 + 2]);
+  if (m.contacts) fig.contactIdx.forEach((j, k) => { if (j >= 0) fig.joints[j].material = m.contacts[f * 4 + k] > 0.5 ? fig.contactMat : fig.mat; });
+  if ($("follow").checked) {
+    const dx = world[0] - controls.target.x, dz = world[2] - controls.target.z;
+    controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
+  }
+  fig.trail.visible = $("trail").checked;
+  $("clock").textContent = `${(f / m.fps).toFixed(2)} s · ${f}`;
+  if (+$("scrub").value !== f) $("scrub").value = String(f);
+}
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (fig && anim.playing) { anim.t = (anim.t + dt) % (fig.m.T / fig.m.fps); pose(Math.floor(anim.t * fig.m.fps)); }
+  controls.update();
+  renderer.render(scene, camera);
+});
+$("playBtn").onclick = () => { anim.playing = !anim.playing; $("playBtn").textContent = anim.playing ? "❚❚" : "▶"; };
+$("scrub").oninput = () => { if (!fig) return; anim.playing = false; $("playBtn").textContent = "▶"; anim.t = +$("scrub").value / fig.m.fps; pose(+$("scrub").value); };
+$("trail").onchange = () => { if (fig) fig.trail.visible = $("trail").checked; };
+
+// ---------------------------------------------------------------- the prompt timeline
+let rows = store.get("kimodo.rows", [{ text: "A person walks forward.", duration: 3 }, { text: "The person sits down.", duration: 2 }]);
+function renderRows() {
+  $("tl").innerHTML = rows.map((r, i) => `<div class="tlrow" data-i="${i}">
+      <span class="n">${i + 1}</span>
+      <textarea rows="1" data-f="text" placeholder="A person …">${esc(r.text)}</textarea>
+      <input type="number" data-f="duration" min="0.1" max="30" step="0.1" value="${r.duration}" title="seconds">
+      <button class="btn sm ghost" data-del="${i}" title="Remove" ${rows.length < 2 ? "disabled" : ""}>✕</button></div>`).join("");
+  const total = rows.reduce((a, r) => a + (+r.duration || 0), 0);
+  $("tlTotal").textContent = `${total.toFixed(1)} s · ${Math.round(total * 30)} frames`;
+  const hues = ["var(--accent)", "#1c7ed6", "#2f9e44", "#ae3ec9", "#e8590c", "#868e96"];
+  $("tlBar").innerHTML = rows.map((r, i) => `<i style="width:${(100 * (+r.duration || 0) / (total || 1)).toFixed(2)}%;background:${hues[i % hues.length]}" title="${esc(r.text)}"></i>`).join("");
+}
+$("tl").oninput = (e) => {
+  const row = e.target.closest(".tlrow"); if (!row) return;
+  const r = rows[+row.dataset.i]; const f = e.target.dataset.f;
+  r[f] = f === "duration" ? +e.target.value : e.target.value;
+  store.set("kimodo.rows", rows);
+  if (f === "duration") renderRows();
+};
+$("tl").onclick = (e) => { const d = e.target.closest("[data-del]"); if (!d) return; rows.splice(+d.dataset.del, 1); store.set("kimodo.rows", rows); renderRows(); };
+$("addRow").onclick = () => { rows.push({ text: "", duration: 2 }); store.set("kimodo.rows", rows); renderRows(); $("tl").querySelector(".tlrow:last-child textarea").focus(); };
+renderRows();
+for (const id of ["samples", "seed", "keysMode", "keyTimes", "steps"]) { const v = store.get("kimodo." + id, null); if (v !== null) $(id).value = v; $(id).onchange = () => { store.set("kimodo." + id, $(id).value); $("keyTimesBox").hidden = $("keysMode").value !== "times"; }; }
+$("keyTimesBox").hidden = $("keysMode").value !== "times";
+$("diceBtn").onclick = () => { $("seed").value = Math.floor(Math.random() * 2 ** 31); store.set("kimodo.seed", $("seed").value); };
+
+// ---------------------------------------------------------------- jobs
+const STAGES = ["encode", "sample", "export"];
+const STAGE_LABELS = { encode: "prompts", sample: "sampling", export: "export" };
+const STAGE_TITLES = { encode: "Loading Kimodo and reading the prompts", sample: "Kimodo is sampling the motion", export: "Writing core-motion and key poses" };
+const STAGE_COLORS = { load_ms: "#868e96", generate_ms: "var(--accent)", export_ms: "#2f9e44" };
+let current = null, pollTimer = null, shown = null, sample = 0;
+function showErr(msg) { $("err").textContent = msg; $("err").hidden = !msg; }
+function request() {
+  const body = { prompts: rows.filter((r) => r.text.trim()).map((r) => ({ text: r.text.trim(), duration: +r.duration || 2 })),
+                 num_samples: +$("samples").value, seed: +$("seed").value || 0, bvh: $("bvh").checked, post_processing: $("post").checked };
+  const mode = $("keysMode").value;
+  body.extract_keys = mode === "auto" ? "auto" : mode === "none" ? null : $("keyTimes").value.split(",").map((s) => parseFloat(s)).filter((x) => !isNaN(x));
+  if ($("steps").value) body.diffusion_steps = +$("steps").value;
+  const c = $("constraints").value.trim();
+  if (c) body.constraints = JSON.parse(c);
+  return body;
+}
+$("goBtn").onclick = async () => {
+  showErr("");
+  let body;
+  try { body = request(); } catch (e) { showErr("Constraints aren't valid JSON: " + e.message); return; }
+  if (!body.prompts.length) { showErr("Write a prompt first."); return; }
+  $("goBtn").disabled = true;
+  try { const job = await api("/v1/kimodo/jobs", body); follow(job); loadHistory(); }
+  catch (e) { showErr(e.message); }
+  finally { $("goBtn").disabled = false; }
+};
+$("cancelBtn").onclick = async () => { if (!current) return; try { await api(`/v1/kimodo/jobs/${current.id}/cancel`, {}); toast("Cancelling…"); } catch (e) { showErr(e.message); } };
+function follow(job) { current = job; renderProgress(job); clearTimeout(pollTimer); pollTimer = setTimeout(pollJob, 400); }
+async function pollJob() {
+  if (!current) return;
+  try {
+    const job = await api(`/v1/kimodo/jobs/${current.id}`);
+    current = job; renderProgress(job);
+    if (["done", "failed", "cancelled"].includes(job.status)) {
+      current = null; $("progress").hidden = true; $("cancelBtn").hidden = true; $("queueHint").textContent = "";
+      if (job.status === "done") { await showJob(job); toast(`Generated in ${fmtS(job.timings?.job_ms)}`); }
+      else { showDetails(job); showErr(job.status === "cancelled" ? "Cancelled." : (job.error?.message || "The job failed.")); }
+      loadHistory(); return;
+    }
+  } catch (e) { if (e.status === 404) { current = null; $("progress").hidden = true; return; } }
+  pollTimer = setTimeout(pollJob, 500);
+}
+function renderProgress(job) {
+  $("progress").hidden = false; $("cancelBtn").hidden = false;
+  const at = STAGES.indexOf(job.stage);
+  $("pTitle").textContent = job.status === "queued" ? (job.waiting_for ? `Waiting: ${job.waiting_for}` : `Waiting in the queue${job.queue_position ? " (#" + job.queue_position + ")" : ""}…`)
+    : `${STAGE_TITLES[job.stage] || "Starting"}${job.stats?.sample ? ` (sample ${job.stats.sample})` : ""}… ${Math.round(100 * (job.progress || 0))}%`;
+  $("pTime").textContent = job.elapsed_s != null ? fmtS(job.elapsed_s * 1000) : "";
+  $("pBar").style.width = `${(100 * (job.progress || 0)).toFixed(1)}%`;
+  $("pStages").innerHTML = STAGES.map((s, i) => `<span class="${i < at ? "done" : i === at ? "on" : ""}">${i < at ? "✓ " : ""}${esc(STAGE_LABELS[s])}</span>`).join("");
+  $("queueHint").textContent = job.status === "queued" ? "queued" : "";
+}
+const motionName = (i) => i === 0 ? "motion.npz" : `motion_${i}.npz`;
+async function showJob(job, which = 0) {
+  shown = job; sample = which;
+  const n = job.stats?.samples || 1;
+  $("sampleBtns").innerHTML = n > 1 ? Array.from({ length: n }, (_, i) => `<button data-s="${i}" class="${i === which ? "on" : ""}">${i}</button>`).join("") : "";
+  try {
+    const m = await loadMotion(job.urls[motionName(which)]);
+    buildFigure(m);
+    $("vtag").hidden = false;
+    $("vtag").textContent = (m.meta.prompts || []).map((p) => p.text).join(" → ") + (m.meta.mock ? " · mock" : "");
+  } catch (e) { showErr("Couldn't load the motion: " + e.message); }
+  showDetails(job);
+}
+$("sampleBtns").onclick = (e) => { const b = e.target.closest("[data-s]"); if (b && shown) showJob(shown, +b.dataset.s); };
+async function showDetails(job) {
+  const t = job.timings || {}, st = job.stats || {};
+  $("outMeta").textContent = `${job.id}${st.mock ? " · mock" : ""}`;
+  $("sTime").innerHTML = t.job_ms ? fmtS(t.job_ms).replace(/ (s|min)$/, " <small>$1</small>") : "–";
+  $("sLen").innerHTML = st.duration_s != null ? `${(+st.duration_s).toFixed(2)} <small>s</small>` : "–";
+  $("sFrames").innerHTML = st.frames != null ? `${st.frames} <small>@${st.fps}</small>` : "–";
+  $("sSeed").textContent = job.params?.seed ?? "–";
+  const parts = Object.keys(STAGE_COLORS).filter((k) => t[k]);
+  const sum = parts.reduce((a, k) => a + t[k], 0) || 1;
+  $("bars").innerHTML = parts.map((k) => `<i style="width:${(100 * t[k] / sum).toFixed(1)}%;background:${STAGE_COLORS[k]}" title="${k.replace("_ms", "")} ${fmtS(t[k])}"></i>`).join("");
+  $("legend").innerHTML = parts.map((k) => `<span><b style="background:${STAGE_COLORS[k]}"></b>${esc(k.replace("_ms", ""))} ${fmtS(t[k])}</span>`).join("");
+  $("notes").hidden = !st.note; $("notes").textContent = st.note || "";
+  const u = job.urls || {};
+  const names = Object.keys(u).sort((a, b) => (a === "motion.npz" ? -1 : b === "motion.npz" ? 1 : a.localeCompare(b)));
+  $("dls").hidden = !names.length;
+  $("dls").innerHTML = names.map((n) => `<a class="btn sm ${n === "motion.npz" ? "primary" : ""}" href="${withKey(u[n] + "?download=1")}" download title="${esc(job.uris?.[n] || "")}">${esc(n)}</a>`).join("")
+    + (job.uris?.["motion.npz"] ? `<button class="btn sm ghost" id="copyUri" title="Copy the motion's core:// URI">Copy URI</button>` : "");
+  if ($("copyUri")) $("copyUri").onclick = () => { navigator.clipboard?.writeText(job.uris["motion.npz"]); toast("Copied " + job.uris["motion.npz"]); };
+  $("keysBox").hidden = true; $("ticks").innerHTML = "";
+  if (u["keys.json"] && job.status === "done") {
+    try {
+      const doc = await (await fetch(withKey(u["keys.json"]))).json();
+      const keys = doc.keys || [];
+      $("keysBox").hidden = !keys.length;
+      $("keys").innerHTML = keys.map((k, i) => `<div class="key" data-t="${k.t ?? k.pose?.t ?? 0}">
+          <span class="t">${(+(k.t ?? k.pose?.t ?? 0)).toFixed(2)} s</span>
+          <span class="u" title="${esc(k.pose?.motion || "")}">${esc(k.pose?.motion ? `${k.pose.motion} @ ${k.pose.t}s` : "inline pose")}</span>
+          <span class="m">at [${k.at.map((x) => (+x).toFixed(2)).join(", ")}] · ${(+k.facing_deg).toFixed(0)}°</span></div>`).join("");
+      const T = fig?.m ? (fig.m.T - 1) / fig.m.fps : 1;
+      if (sample === 0) $("ticks").innerHTML = keys.map((k) => `<i style="left:${(100 * (k.t ?? 0) / (T || 1)).toFixed(2)}%"></i>`).join("");
+    } catch { /* keys are optional */ }
+  }
+}
+$("keys").onclick = (e) => {
+  const k = e.target.closest(".key"); if (!k || !fig) return;
+  if (sample !== 0 && shown) { showJob(shown, 0); return; }
+  anim.playing = false; $("playBtn").textContent = "▶";
+  const f = Math.round(+k.dataset.t * fig.m.fps); anim.t = f / fig.m.fps; pose(f);
+};
+
+// ---------------------------------------------------------------- history
+async function loadHistory() {
+  try {
+    const { jobs } = await api("/v1/kimodo/jobs?limit=30");
+    $("histCount").textContent = jobs.length ? `${jobs.length}` : "";
+    const label = (j) => (j.params?.timeline || []).map((p) => p.text).join(" → ") || "motion";
+    $("hist").innerHTML = jobs.length ? jobs.map((j) => `<button class="hi ${j.id === shown?.id ? "on" : ""}" data-id="${j.id}" title="${esc(label(j))}">
+        <span class="ph">🏃</span><span class="ht">${esc(label(j))}</span>
+        <span class="hs ${j.status}">${j.status === "done" ? `${(+j.stats?.duration_s || 0).toFixed(1)} s · ${fmtS(j.timings?.job_ms)}` : j.status}</span></button>`).join("")
+      : `<div class="hint">No motions yet.</div>`;
+    if (!current) { const live = jobs.find((j) => j.status === "running" || j.status === "queued"); if (live) follow(live); }
+    if (!shown && !current) { const last = jobs.find((j) => j.status === "done"); if (last) showJob(last); }
+  } catch (e) { $("hist").innerHTML = `<div class="hint">${e.status === 503 ? "The Kimodo service is switched off." : esc(e.message)}</div>`; }
+}
+$("hist").onclick = async (e) => {
+  const b = e.target.closest(".hi"); if (!b) return;
+  try {
+    const job = await api(`/v1/kimodo/jobs/${b.dataset.id}`);
+    document.querySelectorAll(".hi").forEach((x) => x.classList.toggle("on", x === b));
+    showErr("");
+    if (job.status === "done") await showJob(job);
+    else if (job.status === "running" || job.status === "queued") follow(job);
+    else { showDetails(job); showErr(job.status === "cancelled" ? "Cancelled." : (job.error?.message || "The job failed.")); }
+  } catch (err) { showErr(err.message); }
+};
+$("histRefresh").onclick = loadHistory;
+
+// ---------------------------------------------------------------- server panel
+async function refreshServer() {
+  try {
+    const s = await api("/v1/kimodo/status");
+    const busy = s.running?.length;
+    $("connDot").className = "dot " + (s.state === "error" ? "err" : s.state === "ready" && s.model_state !== "loading" && s.model_state !== "error" ? "ok" : "wait");
+    $("connText").textContent = s.state !== "ready" ? s.state : busy ? "working" : s.model_state === "loaded" ? "ready" : s.model_state === "loading" ? "loading Kimodo…" : s.model_state === "unloaded" ? "idle (unloaded)" : "load failed";
+    $("modelMeta").textContent = s.mock ? "mock (no Kimodo)" : `${s.model} · text encoder on ${s.text_encoder_device}`;
+    const w = s.worker || {}, mem = s.memory || {}, t = s.timings || {};
+    const rows = {
+      state: s.state + (s.error ? ` (${s.error})` : ""),
+      model: `${s.model_state}${s.load_step ? ` · ${s.load_step}` : ""}${s.model_error ? ` · ${s.model_error}` : ""}`,
+      worker: w.alive ? `pid ${w.pid} · ${w.loads} loads · ${w.unloads} unloads` : "not running (starts with the next job)",
+      GPU: mem.gpu ? `${mem.gpu} · ${mem.gpu_free_gb} GB free · worker ${mem.worker_reserved_gb} GB` : "–",
+      "idle unload": s.idle_unload_s > 0 ? `after ${s.idle_unload_s} s` : "off",
+      queue: `${s.queue} waiting` + (busy ? " · 1 running" : ""),
+      jobs: `${s.jobs?.done || 0} done · ${s.jobs?.failed || 0} failed`,
+      "per job p50": t.job_ms ? fmtS(t.job_ms.p50) : "–",
+    };
+    $("srv").innerHTML = Object.entries(rows).map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join("");
+  } catch (e) {
+    $("connDot").className = "dot err"; $("connText").textContent = e.status === 503 ? "service off" : e.status === 401 ? "API key rejected" : "unreachable";
+    $("srv").innerHTML = `<dt>status</dt><dd>${esc(e.message)}</dd>`;
+  }
+}
+$("srvRefresh").onclick = refreshServer;
+refreshServer(); setInterval(refreshServer, 4000);
+setInterval(() => { if (current?.started) $("pTime").textContent = fmtS((Date.now() / 1000 - current.started) * 1000); }, 500);
+loadHistory();
+</script>
+</body>
+</html>

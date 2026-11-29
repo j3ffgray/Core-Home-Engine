@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Start ClefServer. Settings come from .env; flags here override them for this run.
+  Start CORE. Settings come from .env; flags here override them for this run.
 
 .EXAMPLE
   scripts\start.ps1
@@ -18,9 +18,9 @@ Set-Location $Root
 $Py = Join-Path $Root ".venv\Scripts\python.exe"
 if (-not (Test-Path $Py)) { throw "No .venv found. Run scripts\setup.ps1 first." }
 
-if ($Mock) { $env:CLEF_MOCK = "true" }
-if ($Port) { $env:CLEF_PORT = "$Port" }
-if ($Quantization) { $env:CLEF_QUANTIZATION = $Quantization }
+if ($Mock) { $env:CHS_MOCK = "true" }
+if ($Port) { $env:CHS_PORT = "$Port" }
+if ($Quantization) { $env:CHS_CLEF_QUANTIZATION = $Quantization }
 
 # Install base packages added since setup (lights API, content store...).
 # The check is instant; pip only runs when something is missing.
@@ -32,4 +32,4 @@ if ($LASTEXITCODE -ne 0) {
   if ($LASTEXITCODE -ne 0) { throw "Package install failed. Run: .venv\Scripts\python -m pip install -e ." }
 }
 
-& $Py -m clef_server
+& $Py -m chs_server
