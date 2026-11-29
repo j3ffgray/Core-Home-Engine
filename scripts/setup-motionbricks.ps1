@@ -32,6 +32,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+. (Join-Path $PSScriptRoot "local-env.ps1")
 $Checkout = Join-Path $Root "extern\motionbricks"
 $Venv = Join-Path $Root ".venv-motionbricks"
 $Py = Join-Path $Venv "Scripts\python.exe"

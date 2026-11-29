@@ -38,6 +38,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+. (Join-Path $PSScriptRoot "local-env.ps1")
 $Venv = Join-Path $Root ".venv-kimodo"
 $Py = Join-Path $Venv "Scripts\python.exe"
 $Extern = Join-Path $Root "extern"

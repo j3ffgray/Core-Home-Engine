@@ -43,6 +43,7 @@ if (-not $Install -and -not $PSBoundParameters.ContainsKey("Name") -and
 }
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+. (Join-Path $PSScriptRoot "local-env.ps1")
 $Py = Join-Path $Root ".venv\Scripts\python.exe"
 $ToolDir = Join-Path $Root "tools\winsw"
 $Exe = Join-Path $ToolDir "$Name.exe"

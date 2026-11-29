@@ -20,6 +20,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+. (Join-Path $PSScriptRoot "local-env.ps1")
 
 function Find-Python {
   # Returns a command array that runs a supported Python (3.10-3.14), preferring 3.12.

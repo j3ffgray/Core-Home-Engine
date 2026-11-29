@@ -39,6 +39,7 @@ The walkthrough only changes the settings it shows (port, keys, which services s
 | Rigging | `setup-rig.cmd` (installs Puppeteer into WSL2) |
 | Motion | `setup-kimodo.cmd`, `setup-motionbricks.cmd` |
 | Update | `update.cmd -Pull` |
+| Clean up | `clean.cmd` lists, `clean.cmd --apply` deletes: see [Cleaning up](#cleaning-up) |
 
 
 | Service | What it does | Console tab | API |
@@ -152,6 +153,37 @@ An update downloads into `models\clef-flash.download` and swaps in only after ev
 ### Optional fast kernels
 
 Qwen3.5's linear-attention layers run faster with `flash-linear-attention`, which needs Triton. On Windows that means `triton-windows`. `setup.cmd -Kernels` tries to install both. The server runs fine without them, on a slower torch path. `/health` → `kernels` shows what was found.
+
+## Where files go, and cleaning up
+
+Everything the setup scripts and the server download or build lands **inside the project folder**, so putting CORE on a big drive keeps the system drive free:
+
+| What | Where |
+|---|---|
+| Python environments | `.venv`, `.venv-mesh`, `.venv-kimodo`, `.venv-motionbricks` |
+| pip, uv, npm and Electron downloads, PyTorch/Triton/CUDA kernel caches, temp files during installs | `.cache\` (`pip`, `uv`, `npm`, `torch`, `triton`, `tmp`, ...) |
+| Model weights, Hugging Face cache | `models\` |
+| Cloned code and builds (TRELLIS.2, Kimodo, MotionBricks) | `extern\` |
+| WinSW service wrapper | `tools\` |
+| Content store, jobs, settings, logs | `data\`, `logs\` |
+
+The installers load `scripts\local-env.ps1`, which points `PIP_CACHE_DIR`, `UV_CACHE_DIR`, `NPM_CONFIG_CACHE`, `TEMP` and the rest at `.cache` for that run only (nothing is written to the registry or your user profile). The server does the same for the PyTorch, Triton and CUDA caches when it starts, and its workers inherit them. The list is in `scripts\localenv.json`. To turn the whole thing off, set `CHS_PROJECT_LOCAL=false` in `.env` or the environment. A variable you set yourself, such as `TORCH_HOME`, is replaced while it is on.
+
+**What still lives outside the folder.** The programs you install first: Python, Git, Node.js, the NVIDIA driver, and for 3D meshes the CUDA toolkit and Visual Studio Build Tools. Each Python environment links to the Python that made it, so keep that install. Rigging runs in WSL2, whose Ubuntu keeps its disk image (`ext4.vhdx`) on `C:` by default. Put it elsewhere with `setup-rig.cmd -WslLocation D:\WSL\Ubuntu` for a new Ubuntu, or `wsl --manage Ubuntu --move D:\WSL\Ubuntu` for one you already have. To use another drive for CORE, clone it there; environments can't be moved after they're made. `CHS_DATA_DIR`, `CHS_CLEF_MODEL_DIR` and the other `*_DIR` settings can still point at a different drive on purpose.
+
+### Cleaning up
+
+```bat
+clean.cmd                      &:: list what CORE put on disk and how big it is (changes nothing)
+clean.cmd --apply              &:: delete the environments, .cache, tools, extern, logs and leftover temp files
+clean.cmd --drive C:           &:: only what is on drive C:  (add --apply to delete)
+clean.cmd --models --data      &:: also the model weights and your data (asks you to type DELETE)
+clean.cmd --shared-caches      &:: also the per-user pip, uv, npm, torch, Triton and Hugging Face caches
+clean.cmd --wsl --apply        &:: also Puppeteer and its conda env inside WSL (the Ubuntu distro stays)
+clean.cmd --all --apply        &:: everything above
+```
+
+`npm run clean` is the same tool. It is a dry run until you add `--apply`. It never touches `.env`, the source or `.git`, and it refuses to delete anything outside the project folder, apart from a fixed list of known cache folders and CORE's own temp files. Per-user caches (`%LOCALAPPDATA%\pip`, `%LOCALAPPDATA%\uv`, `%USERPROFILE%\.cache\huggingface`, ...) are shared with your other projects, so they are only listed or deleted with `--shared-caches`. Anything from an install made before this change (when pip and PyTorch used the user profile) is found by `--shared-caches`. If CORE runs as a service, or the desktop app is open, stop it first (`service.cmd -Stop`) or add `--stop`; if the service is installed, run `service.cmd -Uninstall` before removing `tools\`. The guided setup's "installed" marks (`data\onboard\*.ok`) are removed with the environments, so the walkthrough offers those installs again. Reinstall afterwards with `npm run setup`.
 
 ## Desktop app
 
@@ -405,6 +437,7 @@ Puppeteer pins PyTorch 2.1.1 / CUDA 11.8 and needs flash-attn and pytorch3d, whi
 ```bat
 setup-rig.cmd                     &:: WSL + Ubuntu if needed, Miniconda, the "puppeteer" env, Puppeteer, checkpoints
 setup-rig.cmd -Distro Ubuntu-22.04
+setup-rig.cmd -WslLocation D:\\WSL\\Ubuntu   &:: a new Ubuntu keeps its disk image on another drive
 ```
 
 The first run takes 15–40 minutes and downloads a few GB. It installs into the same place as Rig Studio's `rigstudio setup` (`~/Puppeteer`, conda env `puppeteer`), so if you've run that, this takes a minute. Then switch on **Rigging** in the console. When it starts, it checks WSL, the conda env, Puppeteer, both checkpoints and that PyTorch there can see the GPU. If anything's missing it says what (the tab shows "checking Puppeteer in WSL…" for a few seconds first). After fixing it, press **Check again** on the tab or call `POST /v1/rig/check`. Its output is in `logs\setup-rig.log`. The GPU is shared between Windows and WSL; only the normal NVIDIA Windows driver is needed.
@@ -730,13 +763,14 @@ Then set `CHS_HA_URL=http://127.0.0.1:8123` and `CHS_HA_TOKEN=test-token`.
 ## Layout
 
 ```
-package.json         npm run setup / setup:mock / setup:preview / desktop / test
+package.json         npm run setup / setup:mock / setup:preview / desktop / clean / test
 scripts/onboard/     the guided setup: index.js (installs, serves the walkthrough, opens the desktop app),
                      envfile.js (edits .env in place), public/index.html (the walkthrough page)
 scripts/             PowerShell installers and tools: setup, setup-mesh, setup-rig (+ -wsl.sh), setup-kimodo,
-                     setup-motionbricks, start, download, service, update, open-firewall, constraints-*.txt
+                     setup-motionbricks, start, download, service, update, open-firewall, constraints-*.txt;
+                     local-env.ps1 + localenv.json (keep downloads in .cache), clean.js (the cleanup tool)
 *.cmd                double-click launchers for the scripts above (setup, start, download, service, update,
-                     selftest, desktop, setup-mesh, setup-rig, setup-kimodo, setup-motionbricks)
+                     selftest, desktop, clean, setup-mesh, setup-rig, setup-kimodo, setup-motionbricks)
 desktop/             the Electron desktop app (see desktop/README.md)
 chs_server/          the Python package (python -m chs_server; one worker, so one model copy)
   main.py            FastAPI app: builds the service manager, mounts every router, loads extension packages and flows
@@ -749,6 +783,7 @@ chs_server/          the Python package (python -m chs_server; one worker, so on
   homeassistant.py, api_ha.py   Home Assistant client + exposure list + /v1/ha
   api_services.py, logbuffer.py, lifecycle.py   /v1/services, logs, graceful shutdown
   config.py, envnames.py, migrate_env.py   settings, and the CLEF_* to CHS_* renames
+  localenv.py        points PyTorch/Triton/CUDA caches at .cache before anything loads
   auth.py, errors.py, schemas.py, answers.py, media.py, gpu.py, model_store.py, download.py, selftest.py
   store/             content store (SQLite, EmbeddingGemma 2 embeddings)
   track/             point tracking (TAPNext++; model code in vendor/tapnext)
@@ -762,11 +797,12 @@ chs_server/          the Python package (python -m chs_server; one worker, so on
 tests/               fakes (Amaran Desktop, Home Assistant, Puppeteer, Kimodo, workers) and the test suite (mock mode, no GPU)
 ci/                  GitHub Actions workflow for the tests
 examples/            client.py
-extern/, models/, data/, logs/, tools/, .venv*/   made on each PC (setup scripts, downloads, runtime data); not in git
+extern/, models/, data/, logs/, tools/, .cache/, .venv*/   made on each PC (setup scripts, downloads, runtime data); not in git
 ```
 
 ## Troubleshooting
 
+- **A build fails with a path-too-long error, or something still writes to `C:`**: downloads and temp files are under `.cache\` in the project folder, so a deep project path adds to every build path. Clone to a short path such as `D:\CORE` and enable [long paths](https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation). `clean.cmd --drive C:` lists what CORE has left on `C:`. To turn project-local caches off, set `CHS_PROJECT_LOCAL=false`.
 - **`npm run setup` says "forbidden" in the browser, or the page is blank**: open the exact link the terminal prints; it contains a one-time token. If port 8099 is taken, add `-- --port 8100`.
 - **`npm run setup` stops during the install**: the message above the stop names the cause (usually a missing Python, or no network). Fix it and run `npm run setup` again; finished steps are skipped. `npm run setup -- --reinstall` forces the installer.
 - **An add-on install in the walkthrough fails or sits waiting**: it runs without a console, so it can't ask questions (`setup-rig.cmd` may ask for a Linux username). Run the same `.cmd` in a terminal instead.

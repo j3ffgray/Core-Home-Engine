@@ -6,6 +6,9 @@
 # the pre-rename copy of .env that migrate_env keeps (it holds the same secrets)
 .env.clef-backup
 
+# Downloads and caches kept inside the project: pip, uv, npm, torch, triton, temp (scripts/localenv.json)
+.cache/
+
 # Python environments and build leftovers (setup.cmd and setup-mesh.cmd make these)
 .venv/
 .venv-mesh/

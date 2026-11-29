@@ -1,6 +1,13 @@
 @echo off
 rem Opens CORE as a desktop app (Electron). The first run installs the app; it needs Node.js 20 or newer.
 setlocal
+rem Keep npm and Electron downloads inside the project (.cache), not the user profile. CHS_PROJECT_LOCAL=false in the
+rem environment turns this off. The list is scripts\localenv.json.
+if /i not "%CHS_PROJECT_LOCAL%"=="false" (
+  set "NPM_CONFIG_CACHE=%~dp0.cache\npm"
+  set "ELECTRON_CACHE=%~dp0.cache\electron"
+  set "ELECTRON_BUILDER_CACHE=%~dp0.cache\electron-builder"
+)
 cd /d "%~dp0desktop"
 where npm >nul 2>nul
 if errorlevel 1 (

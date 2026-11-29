@@ -22,6 +22,7 @@ param([switch]$Pull, [switch]$SkipTests, [string]$Name = "CoreHomeServer", [int]
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+. (Join-Path $PSScriptRoot "local-env.ps1")
 $Py = Join-Path $Root ".venv\Scripts\python.exe"
 if (-not (Test-Path $Py)) { throw "No .venv found. Run setup.cmd first." }
 $failed = $false
