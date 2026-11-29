@@ -3,10 +3,14 @@
 
 # Secrets and per-PC settings: each PC copies .env.example to .env (setup.cmd does it) and fills it in
 .env
+# the pre-rename copy of .env that migrate_env keeps (it holds the same secrets)
+.env.clef-backup
 
 # Python environments and build leftovers (setup.cmd and setup-mesh.cmd make these)
 .venv/
 .venv-mesh/
+.venv-kimodo/
+.venv-motionbricks/
 __pycache__/
 *.pyc
 *.egg-info/

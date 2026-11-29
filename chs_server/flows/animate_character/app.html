@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE · Animate character</title>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --panel-2: #f1efea; --line: #e2dfd8; --line-2: #cfcbc2;
+  --ink: #1d1c1a; --ink-2: #57544e; --ink-3: #8a867e;
+  --accent: #c2410c; --accent-soft: #fbe6da; --accent-ink: #ffffff;
+  --good: #15803d; --good-soft: #dcf2e3; --warn: #a16207; --warn-soft: #fbf0cf; --bad: #b91c1c; --bad-soft: #fbe0e0;
+  --bar: #e9e6df;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  --sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+    --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+    --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+    --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+    --bar: #2d2b28;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161514; --panel: #1f1e1c; --panel-2: #262422; --line: #33312e; --line-2: #45423e;
+  --ink: #ecebe8; --ink-2: #b3afa8; --ink-3: #807c75;
+  --accent: #fb923c; --accent-soft: #3b2417; --accent-ink: #1a0f08;
+  --good: #4ade80; --good-soft: #15291c; --warn: #facc15; --warn-soft: #2e2810; --bad: #f87171; --bad-soft: #351a1a;
+  --bar: #2d2b28;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.mono, code { font-family: var(--mono); font-size: 12.5px; }
+a { color: inherit; }
+header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.bar { max-width: 1500px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.brand { font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.brand .core { background: #0a1430; color: #39ff14; font-style: italic; font-weight: 800; font-size: 15px; line-height: 1; letter-spacing: .08em; padding: 6px 9px; border-radius: 6px; }
+.brand small { color: var(--ink-3); font-weight: 450; }
+.spacer { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.dot.ok, .dot.done { background: var(--good); } .dot.warn, .dot.busy, .dot.queued, .dot.running { background: var(--warn); }
+.dot.err, .dot.failed { background: var(--bad); } .dot.off, .dot.pending, .dot.skipped, .dot.cancelled { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.dot.running { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+textarea, input[type=text], input[type=number], input[type=password], select { width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; outline: none; }
+textarea { resize: vertical; font-size: 13.5px; line-height: 1.5; }
+textarea.json { font-family: var(--mono); font-size: 12.5px; }
+textarea:focus, input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+label.f .d { color: var(--ink-3); font-size: 11.5px; }
+.btn { border: 1px solid var(--line-2); background: var(--panel); border-radius: 7px; padding: 6px 12px; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: var(--panel-2); }
+.btn.sm { padding: 3px 9px; font-size: 12.5px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.ghost:hover { background: var(--panel-2); color: var(--ink); }
+.btn:disabled { opacity: .5; cursor: default; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hint { color: var(--ink-3); font-size: 12px; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+main { max-width: 1500px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.card > .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.card > .hd h2 { font-size: 13px; margin: 0; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.card > .bd { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+legend { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); padding: 0 4px; font-weight: 650; }
+details.more summary { cursor: pointer; font-size: 12px; color: var(--ink-3); }
+details.more[open] { display: flex; flex-direction: column; gap: 10px; }
+.filebox { display: flex; gap: 8px; align-items: center; }
+.filebox .name { font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.banner { padding: 9px 11px; border-radius: 8px; font-size: 13px; background: var(--warn-soft); }
+.banner.err { background: var(--bad-soft); color: var(--bad); }
+.banner.ok { background: var(--good-soft); }
+.flowgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.branch { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.branch > .t { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); }
+.meet { grid-column: 1 / -1; }
+.stepc { border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.stepc.running, .stepc.queued { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.stepc.done { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.stepc.failed { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); background: color-mix(in srgb, var(--bad-soft) 45%, var(--panel)); }
+.stepc .top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.stepc .top b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stepc .svc { font: 11.5px var(--mono); color: var(--ink-3); }
+.stepc .st { margin-left: auto; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.pbar { height: 5px; border-radius: 3px; background: var(--bar); overflow: hidden; }
+.pbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s ease; }
+.stepc .links { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.stepc .links a { color: var(--ink-2); }
+.stepc .e { font-size: 12px; color: var(--bad); overflow-wrap: anywhere; }
+.viewer { position: relative; height: min(58vh, 620px); min-height: 340px; border-radius: 0 0 12px 12px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 35%, var(--panel) 0%, var(--panel-2) 75%); }
+.viewer canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.viewer .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ink-3); padding: 40px; pointer-events: none; }
+.runs { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
+.runi { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+.runi:hover { background: var(--panel-2); }
+.runi.on { border-color: var(--accent); background: var(--accent-soft); }
+.runi .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planlist { margin: 0; padding-left: 18px; font-size: 13px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+.toast.on { opacity: 1; }
+@media (max-width: 1080px) { main { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .flowgrid { grid-template-columns: 1fr; } }
+</style>
+<script>if (window.self !== window.top) document.documentElement.classList.add("embedded");</script>
+<style>
+html.embedded .brand, html.embedded #apiKey, html.embedded .navlink, html.embedded #themeBtn { display: none !important; }
+html.embedded body { background: transparent; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><span class="core">CORE</span> <small>Animate character</small></div>
+    <span class="pill"><span class="dot" id="flowDot"></span><span id="flowText">connecting…</span></span>
+    <div class="spacer"></div>
+    <input type="password" id="apiKey" placeholder="CORE API key (optional)" style="width:200px" autocomplete="off">
+    <a class="btn ghost sm navlink" href="/">Console</a>
+    <a class="btn ghost sm navlink" href="/docs#/flows" target="_blank" rel="noopener">API docs ↗</a>
+    <button class="btn ghost sm" id="themeBtn" title="Toggle light/dark">Theme</button>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <div class="hd"><h2>Request</h2><div class="spacer"></div><span class="hint">from the flow's schema</span></div>
+      <div class="bd">
+        <div id="blocked" class="banner" hidden></div>
+        <form id="form" autocomplete="off"><div class="hint">Loading the schema…</div></form>
+        <div class="row">
+          <button class="btn primary" id="goBtn">Animate</button>
+          <button class="btn" id="planBtn" title="Dry run: which steps and services this needs">Plan</button>
+          <span class="hint" id="goHint"></span>
+        </div>
+        <div id="planOut" hidden></div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Runs</h2><div class="spacer"></div><button class="btn sm ghost" id="runsRefresh">Refresh</button></div>
+      <div class="bd"><div class="runs" id="runs"><div class="hint">No runs yet.</div></div></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <div class="hd"><h2>Steps</h2><span class="hint mono" id="runMeta"></span><div class="spacer"></div>
+        <button class="btn sm" id="cancelBtn" hidden>Cancel</button>
+        <button class="btn sm" id="resumeBtn" hidden title="Carry on, reusing the steps that finished">Resume</button></div>
+      <div class="bd">
+        <div id="runErr" class="banner err" hidden></div>
+        <div id="steps"><div class="hint">Start a run, or pick one from the list. Each step is one job on one service; the character and motion branches run side by side and meet at the retarget step.</div></div>
+      </div>
+    </section>
+    <section class="card">
+      <div class="hd"><h2>Result</h2><span class="hint mono" id="clipMeta"></span><div class="spacer"></div>
+        <label class="check"><input type="checkbox" id="play" checked> Play</label>
+        <label class="check"><input type="checkbox" id="bones"> Bones</label>
+        <button class="btn sm ghost" id="resetView">Reset view</button>
+        <a class="btn sm" id="dlBtn" hidden>Download GLB</a></div>
+      <div class="viewer" id="viewer">
+        <canvas id="cv"></canvas>
+        <div class="empty" id="viewEmpty"><span>The animated character plays here when a run is done.</span></div>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script type="importmap">{ "imports": { "three": "/static/vendor/three/three.module.min.js", "three/addons/": "/static/vendor/three/addons/" } }</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const FLOW = "animate-character";
+const BASE = `/v1/flows/${FLOW}`;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("clef." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("clef." + k, JSON.stringify(v)); } catch {} },
+};
+const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2600); };
+const fmtS = (s) => s == null ? "" : s < 90 ? `${s.toFixed(1)} s` : `${(s / 60).toFixed(1)} min`;
+
+// ---------------------------------------------------------------- theme + key
+const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
+applyTheme(store.get("theme", null));
+$("themeBtn").onclick = () => {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = document.documentElement.dataset.theme || (dark ? "dark" : "light");
+  const next = cur === "dark" ? "light" : "dark"; applyTheme(next); store.set("theme", next);
+};
+$("apiKey").value = store.get("apiKey", "");
+$("apiKey").addEventListener("change", () => { store.set("apiKey", $("apiKey").value.trim()); refresh(); connect(true); });
+window.addEventListener("storage", (e) => {
+  if (e.key === "clef.theme") applyTheme(store.get("theme", null));
+  if (e.key === "clef.apiKey") { $("apiKey").value = store.get("apiKey", ""); refresh(); connect(true); }
+});
+const key = () => $("apiKey").value.trim();
+const headers = () => { const h = key() ? { "X-API-Key": key() } : {}; const a = store.get("adminKey", ""); if (a) h["X-Admin-Key"] = a; return h; };
+async function api(path, body, method) {
+  const h = headers();
+  if (body !== undefined) h["Content-Type"] = "application/json";
+  const res = await fetch(path, { method: method || (body === undefined ? "GET" : "POST"), headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = data.error || data.detail || {}; const err = new Error(e.message || (Array.isArray(e) ? e.map((x) => x.msg).join("; ") : `HTTP ${res.status}`)); err.status = res.status; err.info = e; throw err; }
+  return data;
+}
+
+// ---------------------------------------------------------------- the form, from the schema
+let schema = null, fileFields = {};  // fileFields: request path -> form field (from the schema's "files")
+const files = {};  // path -> File
+function resolve(prop) {
+  if (!prop) return {};
+  if (prop.$ref) return { ...schema.$defs[prop.$ref.split("/").pop()], ...Object.fromEntries(Object.entries(prop).filter(([k]) => k !== "$ref")) };
+  if (prop.anyOf) {
+    const opts = prop.anyOf.filter((o) => o.type !== "null");
+    const base = opts.length === 1 ? resolve(opts[0]) : { types: opts.map((o) => o.type || (o.enum ? "enum" : "any")) };
+    return { ...base, ...Object.fromEntries(Object.entries(prop).filter(([k]) => k !== "anyOf")) };
+  }
+  return prop;
+}
+const titleOf = (name, p) => p.title && p.title.toLowerCase() !== name.replace(/_/g, " ") ? p.title : name.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+function field(path, name, raw) {
+  const p = resolve(raw), id = "f_" + path.replace(/\./g, "_"), ui = p["x-ui"];
+  const desc = p.description ? `<span class="d">${esc(p.description)}</span>` : "";
+  const label = `${esc(titleOf(name, p))}`;
+  if (p.type === "object" && p.properties) {
+    const keys = Object.keys(p.properties);
+    const main = keys.filter((k) => !["mesh", "rig", "kimodo", "motionbricks", "num_samples", "seed", "tpose", "rigged"].includes(k));
+    const more = keys.filter((k) => !main.includes(k));
+    return `<fieldset><legend>${label}</legend>${main.map((k) => field(`${path}.${k}`, k, p.properties[k])).join("")}
+      ${more.length ? `<details class="more"><summary>More ${esc(name)} options</summary>${more.map((k) => field(`${path}.${k}`, k, p.properties[k])).join("")}</details>` : ""}</fieldset>`;
+  }
+  if (p.type === "boolean") return `<label class="check"><input type="checkbox" id="${id}" data-path="${path}" data-kind="bool" ${p.default ? "checked" : ""}> ${label}</label>`;
+  if (p.enum || p.const) {
+    const opts = p.enum || [p.const];
+    return `<label class="f">${label}<select id="${id}" data-path="${path}" data-kind="str"><option value="">${p.default ? esc(p.default) : "default"}</option>${opts.filter((o) => o !== p.default).map((o) => `<option>${esc(o)}</option>`).join("")}</select>${desc}</label>`;
+  }
+  if (ui === "file") return `<label class="f">${label}<div class="filebox"><input type="file" id="${id}" data-path="${path}" data-kind="file" accept="${esc(p.accept || "")}" style="max-width:220px"><span class="name" id="${id}_n"></span></div>${desc}</label>`;
+  if (p.type === "integer" || p.type === "number") return `<label class="f">${label}<input type="number" id="${id}" data-path="${path}" data-kind="num" ${p.minimum != null ? `min="${p.minimum}"` : ""} ${p.maximum != null ? `max="${p.maximum}"` : ""} placeholder="${p.default ?? ""}">${desc}</label>`;
+  if (ui === "json" || (!p.type && !p.types)) return `<label class="f">${label}<textarea class="json" rows="2" id="${id}" data-path="${path}" data-kind="json" placeholder="JSON"></textarea>${desc}</label>`;
+  if (ui === "textarea") return `<label class="f">${label}<textarea rows="3" id="${id}" data-path="${path}" data-kind="${p.types ? "lines" : "str"}"></textarea>${desc}</label>`;
+  return `<label class="f">${label}<input type="text" id="${id}" data-path="${path}" data-kind="${p.types ? "maybejson" : "str"}" placeholder="${esc(typeof p.default === "string" ? p.default : "")}">${desc}</label>`;
+}
+function renderForm() {
+  const req = schema;
+  $("form").innerHTML = Object.entries(req.properties).map(([k, v]) => field(k, k, v)).join("");
+  $("form").querySelectorAll("[data-kind=file]").forEach((input) => input.onchange = () => {
+    const f = input.files[0]; const path = input.dataset.path;
+    if (!f) { delete files[path]; $(input.id + "_n").textContent = ""; return; }
+    files[path] = f; $(input.id + "_n").textContent = `${f.name} · ${(f.size / 1e6).toFixed(1)} MB`;
+  });
+  const saved = store.get("flow.animate.last", null);
+  if (saved) for (const [path, v] of Object.entries(saved)) {
+    const el = $("form").querySelector(`[data-path="${path}"]`);
+    if (!el || el.dataset.kind === "file") continue;
+    if (el.dataset.kind === "bool") el.checked = !!v; else el.value = v;
+  }
+}
+function collect() {
+  const out = {}, remember = {};
+  const set = (path, v) => { const parts = path.split("."); let o = out; parts.slice(0, -1).forEach((p) => { o = o[p] = o[p] || {}; }); o[parts.at(-1)] = v; };
+  $("form").querySelectorAll("[data-path]").forEach((el) => {
+    const path = el.dataset.path, kind = el.dataset.kind;
+    if (kind === "file") return;  // sent as multipart files (see start)
+    if (kind === "bool") { remember[path] = el.checked; const def = resolveAt(path)?.default; if (el.checked !== !!def) set(path, el.checked); return; }
+    const v = el.value.trim(); remember[path] = el.value;
+    if (!v) return;
+    if (kind === "num") set(path, Number(v));
+    else if (kind === "json") { try { set(path, JSON.parse(v)); } catch { throw new Error(`${path} isn't valid JSON`); } }
+    else if (kind === "maybejson") set(path, /^[\[{]/.test(v) ? JSON.parse(v) : v);
+    else if (kind === "lines") { const lines = v.split(/\n+/).map((s) => s.trim()).filter(Boolean); set(path, lines.length > 1 ? lines : lines[0]); }
+    else set(path, v);
+  });
+  store.set("flow.animate.last", remember);
+  return out;
+}
+function resolveAt(path) {
+  let p = { properties: schema.properties, type: "object" };
+  for (const part of path.split(".")) p = resolve(p.properties?.[part]);
+  return p;
+}
+
+// ---------------------------------------------------------------- flow health
+let flowInfo = null;
+async function refresh() {
+  try {
+    flowInfo = await api(BASE);
+    $("flowDot").className = "dot " + (flowInfo.health === "ok" ? "ok" : flowInfo.health === "busy" ? "busy" : flowInfo.health === "off" ? "off" : "warn");
+    $("flowText").textContent = flowInfo.summary;
+    const b = $("blocked");
+    if (!flowInfo.enabled) { b.hidden = false; b.className = "banner err"; b.textContent = "This flow is switched off. Switch it on in the console."; }
+    else if (flowInfo.state === "blocked") {
+      b.hidden = false; b.className = "banner";
+      b.innerHTML = `Needs ${flowInfo.blocked_by.map((s) => `<b>${esc(flowInfo.services[s]?.name || s)}</b>`).join(", ")} switched on. Tick <i>auto start</i> to switch them on with the run.`;
+    } else b.hidden = true;
+  } catch (err) {
+    $("flowDot").className = "dot err"; $("flowText").textContent = err.status === 401 ? "needs the API key" : err.message;
+  }
+}
+
+// ---------------------------------------------------------------- runs
+let current = null;  // the run shown
+async function loadRuns() {
+  try {
+    const { runs } = await api(`${BASE}/runs?limit=30`);
+    $("runs").innerHTML = runs.length ? runs.map((r) => `<div class="runi${current?.id === r.id ? " on" : ""}" data-run="${esc(r.id)}">
+      <span class="dot ${esc(r.status)}"></span><span class="mono" title="${esc(r.id)}">${esc(r.id)}</span><span class="hint">${esc(r.status)}</span></div>`).join("")
+      : `<div class="hint">No runs yet.</div>`;
+  } catch { /* the pill shows connection problems */ }
+}
+$("runs").onclick = async (e) => {
+  const item = e.target.closest("[data-run]"); if (!item) return;
+  try { show(await api(`${BASE}/runs/${item.dataset.run}`)); watch(item.dataset.run); } catch (err) { toast(err.message); }
+};
+$("runsRefresh").onclick = loadRuns;
+
+function show(run) {
+  current = run;
+  $("runMeta").textContent = `${run.id} · ${run.status}${run.stage ? " · " + run.stage : ""}${run.elapsed_s != null ? " · " + fmtS(run.elapsed_s) : ""}`;
+  $("cancelBtn").hidden = !["queued", "running"].includes(run.status);
+  $("resumeBtn").hidden = !["failed", "cancelled"].includes(run.status);
+  const err = $("runErr");
+  err.hidden = !run.error || run.status === "done";
+  if (run.error) err.textContent = `${run.error.step ? run.error.step + ": " : ""}${run.error.message || run.error.code}${run.error.code ? ` (${run.error.code})` : ""}`;
+  renderSteps(run);
+  document.querySelectorAll(".runi").forEach((el) => el.classList.toggle("on", el.dataset.run === run.id));
+  if (run.status === "done" && run.urls?.["animated.glb"] && run.finished && shown !== `${run.id}:${run.finished}`) showGlb(run);
+}
+function stepCard(s, active) {
+  const pct = s.status === "done" ? 100 : Math.round(100 * (s.progress || 0));
+  const job = s.job_id ? `<a href="/v1/${esc(s.service)}/jobs/${esc(s.job_id)}" target="_blank" rel="noopener" title="The ${esc(s.service)} job">job ${esc(s.job_id)}</a>` : "";
+  const files = Object.entries(s.urls || {}).slice(0, 4).map(([f, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(f)}</a>`).join("");
+  return `<div class="stepc ${esc(s.status)}" data-step="${esc(s.name)}">
+    <div class="top"><span class="dot ${esc(s.status)}"></span><b>${esc(s.label || s.name)}</b><span class="svc">${esc(s.service)}</span>
+      <span class="st">${esc(s.status === "running" && s.stage ? s.stage : s.status)}${s.attempt > 1 ? ` · try ${s.attempt}` : ""}</span></div>
+    ${["running", "queued"].includes(s.status) || s.status === "done" ? `<div class="pbar"><i style="width:${pct}%"></i></div>` : ""}
+    ${s.error && s.status !== "done" && s.error.code !== "skipped" ? `<div class="e">${esc(s.error.message || s.error.code)}</div>` : ""}
+    <div class="links">${job}${files}<a href="/#${esc(s.service)}" target="_top" title="Open the service in the console">${esc(s.service)} ↗</a>
+      ${!active && s.status !== "pending" ? `<a href="#" data-rerun="${esc(s.name)}" title="Redo this step and everything after it">rerun from here</a>` : ""}</div></div>`;
+}
+function renderSteps(run) {
+  const active = ["queued", "running"].includes(run.status);
+  const byBranch = { character: [], motion: [], meet: [] };
+  for (const s of run.steps) (byBranch[s.branch] || byBranch.meet).push(s);
+  $("steps").innerHTML = `<div class="flowgrid">
+    <div class="branch"><div class="t">Character</div>${byBranch.character.map((s) => stepCard(s, active)).join("")}</div>
+    <div class="branch"><div class="t">Motion</div>${byBranch.motion.map((s) => stepCard(s, active)).join("")}</div>
+    <div class="branch meet">${byBranch.meet.map((s) => stepCard(s, active)).join("")}</div></div>`;
+}
+$("steps").onclick = async (e) => {
+  const a = e.target.closest("[data-rerun]"); if (!a || !current) return;
+  e.preventDefault();
+  try { show(await api(`${BASE}/runs/${current.id}/rerun?from=${encodeURIComponent(a.dataset.rerun)}`, {})); watch(current.id); } catch (err) { toast(err.message); }
+};
+$("cancelBtn").onclick = async () => { if (!current) return; try { show(await api(`${BASE}/runs/${current.id}/cancel`, {})); } catch (err) { toast(err.message); } };
+$("resumeBtn").onclick = async () => { if (!current) return; try { show(await api(`${BASE}/runs/${current.id}/resume`, {})); watch(current.id); } catch (err) { toast(err.message); } };
+
+function applyEvent(ev) {
+  if (!current || ev.run !== current.id) { if (ev.event === "run") loadRuns(); return; }
+  if (ev.event === "run") {
+    Object.assign(current, { status: ev.status, stage: ev.stage, error: ev.error || null });
+    if (ev.outputs) current.urls = ev.urls;
+    if (["done", "failed", "cancelled"].includes(ev.status)) { api(`${BASE}/runs/${current.id}`).then(show).catch(() => {}); loadRuns(); refresh(); return; }
+    show(current);
+  } else if (ev.event === "step") {
+    const s = current.steps.find((x) => x.name === ev.step); if (!s) return;
+    if (ev.status !== "retrying") s.status = ev.status;
+    for (const k of ["stage", "progress", "attempt"]) if (ev[k] !== undefined && ev[k] !== null) s[k] = ev[k];
+    if (ev.job) s.job_id = ev.job;
+    if (ev.urls) s.urls = ev.urls;
+    s.error = ev.error || (ev.status === "done" ? null : s.error);
+    show(current);
+  }
+}
+
+// ---------------------------------------------------------------- the socket
+let ws = null, wsTimer = null, wsBackoff = 500, pendingWatch = null;
+function connect(force) {
+  if (ws && !force) return;
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${BASE}/ws${key() ? "?api_key=" + encodeURIComponent(key()) : ""}`;
+  ws = new WebSocket(url);
+  ws.onopen = () => { wsBackoff = 500; if (current) ws.send(JSON.stringify({ op: "watch", run: current.id })); };
+  ws.onmessage = (m) => {
+    let ev; try { ev = JSON.parse(m.data); } catch { return; }
+    if (ev.event === "snapshot" || ev.event === "accepted") { if (ev.run && (!current || ev.run.id === current.id || ev.event === "accepted")) show(ev.run); loadRuns(); }
+    else if (ev.event === "error") toast(ev.error?.message || "error");
+    else if (ev.event === "run" || ev.event === "step") applyEvent(ev);
+  };
+  ws.onclose = () => { ws = null; clearTimeout(wsTimer); wsTimer = setTimeout(() => connect(), wsBackoff); wsBackoff = Math.min(wsBackoff * 2, 10000); };
+}
+function watch(runId) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ op: "watch", run: runId }));
+}
+// a slow poll as well, in case the socket is blocked by a proxy
+setInterval(async () => {
+  if (current && ["queued", "running"].includes(current.status) && (!ws || ws.readyState !== 1)) {
+    try { show(await api(`${BASE}/runs/${current.id}`)); } catch {}
+  }
+}, 2000);
+
+// ---------------------------------------------------------------- start, plan
+$("goBtn").onclick = async (e) => {
+  e.preventDefault();
+  let body; try { body = collect(); } catch (err) { toast(err.message); return; }
+  $("goBtn").disabled = true; $("goHint").textContent = "starting…";
+  try {
+    const chosen = Object.entries(files).filter(([path]) => fileFields[path]);
+    let run;
+    if (chosen.length) {  // uploads go as files: the run keeps them in its folder
+      const form = new FormData();
+      form.append("request", JSON.stringify(body));
+      for (const [path, f] of chosen) form.append(fileFields[path], f, f.name);
+      const res = await fetch(`${BASE}/runs/form`, { method: "POST", headers: headers(), body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { const e = data.error || {}; const err = new Error(e.message || `HTTP ${res.status}`); err.info = e; throw err; }
+      run = data;
+    } else run = await api(`${BASE}/runs`, body);
+    show(run); watch(run.id); loadRuns(); $("goHint").textContent = "";
+  } catch (err) {
+    $("goHint").textContent = "";
+    toast(err.message);
+  } finally { $("goBtn").disabled = false; }
+};
+$("planBtn").onclick = async (e) => {
+  e.preventDefault();
+  let body; try { body = collect(); } catch (err) { toast(err.message); return; }
+  const out = $("planOut"); out.hidden = false;
+  try {
+    const p = await api(`${BASE}/plan`, body);
+    out.className = "banner " + (p.runnable ? "ok" : "");
+    out.innerHTML = `<ol class="planlist">${p.steps.map((s) => `<li>${esc(s.label)} <span class="hint mono">${esc(s.service)}${s.after.length ? " · after " + esc(s.after.join(", ")) : ""}</span></li>`).join("")}</ol>
+      <div class="hint" style="margin-top:6px">${p.off.length ? `Off: ${p.off.map(esc).join(", ")}${p.would_start.length ? " (auto start will switch them on)" : ""}${p.not_installed.length ? `; not installed: ${p.not_installed.map(esc).join(", ")}` : ""}` : "Every service it needs is running."}</div>`;
+  } catch (err) { out.className = "banner err"; out.textContent = err.message; }
+};
+
+// ---------------------------------------------------------------- viewer
+const canvas = $("cv");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
+camera.position.set(1.4, 0.9, 1.8);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+const grid = new THREE.GridHelper(2, 20, 0x888888, 0x888888);
+grid.material.transparent = true; grid.material.opacity = 0.18;
+scene.add(grid);
+let model = null, mixer = null, skeleton = null, home = null, shown = null;
+const clock = new THREE.Clock();
+function resize() {
+  const r = $("viewer").getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe($("viewer"));
+resize();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (mixer && $("play").checked) mixer.update(dt);
+  controls.update(); renderer.render(scene, camera);
+});
+function frame(obj) {
+  const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  const radius = Math.max(size.x, size.y, size.z) / 2 || 0.5;
+  obj.position.sub(center); obj.position.y += size.y / 2;
+  grid.scale.setScalar(radius * 2);
+  const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.25;
+  home = { pos: new THREE.Vector3(dist * 0.62, size.y * 0.55 + dist * 0.28, dist * 0.78), target: new THREE.Vector3(0, size.y / 2, 0) };
+  camera.near = dist / 100; camera.far = dist * 100; camera.updateProjectionMatrix();
+  resetView();
+}
+function resetView() { if (!home) return; camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); }
+$("resetView").onclick = resetView;
+$("bones").onchange = () => { if (skeleton) skeleton.visible = $("bones").checked; };
+const loader = new GLTFLoader();
+async function showGlb(run) {
+  const url = run.urls["animated.glb"];
+  shown = `${run.id}:${run.finished}`;
+  try {
+    const res = await fetch(url, { headers: headers() });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = await res.arrayBuffer();
+    loader.parse(buf, "", (gltf) => {
+      if (model) { scene.remove(model); model = null; }
+      if (skeleton) { scene.remove(skeleton); skeleton = null; }
+      model = gltf.scene; scene.add(model); frame(model);
+      skeleton = new THREE.SkeletonHelper(model); skeleton.visible = $("bones").checked; scene.add(skeleton);
+      mixer = new THREE.AnimationMixer(model);
+      const clip = gltf.animations[0];
+      if (clip) mixer.clipAction(clip).play();
+      $("clipMeta").textContent = clip ? `${clip.name || "clip"} · ${clip.duration.toFixed(1)} s · ${gltf.animations.length} clip${gltf.animations.length > 1 ? "s" : ""}` : "no animation in the GLB";
+      $("viewEmpty").hidden = true;
+      const dl = $("dlBtn"); dl.hidden = false; dl.href = url + (url.includes("?") ? "&" : "?") + "download=true" + (key() ? "&api_key=" + encodeURIComponent(key()) : "");
+    }, (err) => toast(`Couldn't read the GLB: ${err.message || err}`));
+  } catch (err) { toast(`Couldn't load the result: ${err.message}`); }
+}
+
+// ---------------------------------------------------------------- start up
+(async () => {
+  await refresh();
+  try {
+    const s = await api(`${BASE}/schema`);
+    schema = s.request;
+    fileFields = Object.fromEntries(Object.entries(s.files || {}).map(([field, path]) => [path, field]));
+    renderForm();
+  } catch (err) { $("form").innerHTML = `<div class="banner err">${esc(err.message)}</div>`; }
+  await loadRuns();
+  const first = document.querySelector(".runi");
+  if (first) { try { show(await api(`${BASE}/runs/${first.dataset.run}`)); } catch {} }
+  connect();
+  setInterval(refresh, 5000);
+})();
+</script>
+</body>
+</html>

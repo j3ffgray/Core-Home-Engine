@@ -23,7 +23,7 @@ LOCAL = ("127.0.0.1", 50000)
 
 @pytest.fixture(autouse=True)
 def _restore_env():
-    """make_client() sets CLEF_* variables; put them back so later test files see their own defaults."""
+    """make_client() sets CHS_* variables; put them back so later test files see their own defaults."""
     saved = dict(os.environ)
     yield
     os.environ.clear()
@@ -32,15 +32,15 @@ def _restore_env():
 
 def make_client(**env: str) -> TestClient:
     os.environ.update({
-        "CLEF_MOCK": "true", "CLEF_API_KEY": "", "CLEF_ADMIN_KEY": "", "CLEF_AMARAN_ENABLED": "false",
-        "CLEF_HA_ENABLED": "false", "CLEF_STORE_ENABLED": "false", "CLEF_MODEL_ENABLED": "false",
-        "CLEF_TRACK_ENABLED": "false", "CLEF_IMAGE_ENABLED": "true", "CLEF_MESH_ENABLED": "true",
-        "CLEF_MESH_MOCK_DELAY_S": "0.2", "CLEF_DATA_DIR": tempfile.mkdtemp(prefix="clefserver-test-"), **env,
+        "CHS_MOCK": "true", "CHS_API_KEY": "", "CHS_ADMIN_KEY": "", "CHS_AMARAN_ENABLED": "false",
+        "CHS_HA_ENABLED": "false", "CHS_STORE_ENABLED": "false", "CHS_CLEF_ENABLED": "false",
+        "CHS_TRACK_ENABLED": "false", "CHS_IMAGE_ENABLED": "true", "CHS_MESH_ENABLED": "true",
+        "CHS_MESH_MOCK_DELAY_S": "0.2", "CHS_DATA_DIR": tempfile.mkdtemp(prefix="clefserver-test-"), **env,
     })
-    from clef_server.config import get_settings
+    from chs_server.config import get_settings
 
     get_settings.cache_clear()
-    from clef_server.main import app
+    from chs_server.main import app
 
     return TestClient(app, client=LOCAL)
 
@@ -111,7 +111,7 @@ def test_image_to_mesh(tc):
 
 
 def test_progress_is_reported_while_running():
-    with make_client(CLEF_MESH_MOCK_DELAY_S="2.5") as tc:
+    with make_client(CHS_MESH_MOCK_DELAY_S="2.5") as tc:
         wait_ready(tc, 30)
         job = tc.post("/v1/mesh/jobs", json={"image": png()}).json()
         seen = set()
@@ -146,7 +146,7 @@ def test_text_and_image_edits_first(tc):
 
 
 def test_prompt_needs_image_generation():
-    with make_client(CLEF_IMAGE_ENABLED="false") as tc:
+    with make_client(CHS_IMAGE_ENABLED="false") as tc:
         wait_ready(tc)
         r = tc.post("/v1/mesh/jobs", json={"prompt": "a chair"})
         assert r.status_code == 503 and r.json()["error"]["code"] == "service_stopped"
@@ -191,7 +191,7 @@ def test_form_upload(tc):
 
 
 def test_queue_and_cancel():
-    with make_client(CLEF_MESH_MOCK_DELAY_S="3") as tc:
+    with make_client(CHS_MESH_MOCK_DELAY_S="3") as tc:
         wait_ready(tc, 30)
         first = tc.post("/v1/mesh/jobs", json={"image": png()}).json()
         second = tc.post("/v1/mesh/jobs", json={"image": png()}).json()
@@ -243,8 +243,8 @@ def test_gpu_overview_has_a_mesh_row(tc):
 
 
 def test_missing_environment_says_what_to_do():
-    from clef_server.config import Settings
-    from clef_server.mesh.engine import WorkerProcess
+    from chs_server.config import Settings
+    from chs_server.mesh.engine import WorkerProcess
 
     s = Settings(mock=False, mesh_mock=None, mesh_python=os.path.join(tempfile.gettempdir(), "no-such", "python.exe"))
     w = WorkerProcess(s, lambda e: None, lambda c: None)
@@ -258,7 +258,7 @@ def test_worker_rejects_a_bad_token_and_follows_core_out():
     import subprocess
     import sys
 
-    from clef_server.mesh import worker as worker_mod
+    from chs_server.mesh import worker as worker_mod
 
     # stands in for CORE: when this process ends, the worker must end too (it watches --parent-pid, not stdin)
     parent = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
@@ -287,14 +287,14 @@ def test_loading_steps_are_reported_and_a_stuck_load_gives_up(tmp_path):
     import shutil
     import sys
 
-    from clef_server.mesh import worker as worker_mod
+    from chs_server.mesh import worker as worker_mod
 
     hang = tmp_path / "trellis"
     shutil.copytree(FAKE, hang)
     (hang / "trellis2" / "pipelines" / "__init__.py").write_text("import time\ntime.sleep(600)\n")
     os.environ["FAKE_WORKER_DIR"] = os.path.dirname(worker_mod.__file__)
-    with make_client(CLEF_MESH_MOCK="false", CLEF_MESH_PYTHON=sys.executable, CLEF_MESH_TRELLIS_DIR=str(hang),
-                     CLEF_MESH_LOAD_TIMEOUT_S="4") as tc:
+    with make_client(CHS_MESH_MOCK="false", CHS_MESH_PYTHON=sys.executable, CHS_MESH_TRELLIS_DIR=str(hang),
+                     CHS_MESH_LOAD_TIMEOUT_S="4") as tc:
         deadline = time.time() + 3
         while time.time() < deadline:
             s = tc.get("/v1/services/mesh").json()
@@ -329,13 +329,13 @@ def test_real_worker_path_with_stand_in_packages(tmp_path):
     import json
     import sys
 
-    from clef_server.mesh import worker as worker_mod
+    from chs_server.mesh import worker as worker_mod
 
     log = tmp_path / "pipeline.json"
     os.environ.update({"FAKE_WORKER_DIR": os.path.dirname(worker_mod.__file__), "FAKE_PIPELINE_LOG": str(log),
                        "FAKE_STEP_S": "0.25"})  # each stage outlasts the 0.4 s status poll
-    with make_client(CLEF_MESH_MOCK="false", CLEF_MESH_PYTHON=sys.executable, CLEF_MESH_TRELLIS_DIR=FAKE,
-                     CLEF_MESH_MIN_FREE_GB="10") as tc:
+    with make_client(CHS_MESH_MOCK="false", CHS_MESH_PYTHON=sys.executable, CHS_MESH_TRELLIS_DIR=FAKE,
+                     CHS_MESH_MIN_FREE_GB="10") as tc:
         d = wait_ready(tc)["details"]
         assert d["mock"] is False
         assert d["worker"]["versions"]["attention"] == "xformers" and d["worker"]["versions"]["sparse_conv"] == "flex_gemm"
@@ -358,7 +358,7 @@ def test_real_worker_path_with_stand_in_packages(tmp_path):
                        "tex": {"steps": 4}, "low_vram": True}
         from pathlib import Path
 
-        args_file = next((Path(os.environ["CLEF_DATA_DIR"]) / "mesh").glob("*/model.glb.args.json"))
+        args_file = next((Path(os.environ["CHS_DATA_DIR"]) / "mesh").glob("*/model.glb.args.json"))
         export = json.loads(args_file.read_text())  # what the worker passed to o_voxel.postprocess.to_glb
         assert export["texture_size"] == 4096 and export["decimation_target"] == 250000 and export["remesh"] is False
         assert export["extension_webp"] is True
@@ -371,11 +371,11 @@ def test_real_worker_path_with_stand_in_packages(tmp_path):
 def test_real_worker_refuses_when_the_gpu_is_full():
     import sys
 
-    from clef_server.mesh import worker as worker_mod
+    from chs_server.mesh import worker as worker_mod
 
     os.environ.update({"FAKE_WORKER_DIR": os.path.dirname(worker_mod.__file__), "FAKE_TORCH_FREE_GB": "3"})
-    with make_client(CLEF_MESH_MOCK="false", CLEF_MESH_PYTHON=sys.executable, CLEF_MESH_TRELLIS_DIR=FAKE,
-                     CLEF_MESH_MIN_FREE_GB="10") as tc:
+    with make_client(CHS_MESH_MOCK="false", CHS_MESH_PYTHON=sys.executable, CHS_MESH_TRELLIS_DIR=FAKE,
+                     CHS_MESH_MIN_FREE_GB="10") as tc:
         wait_ready(tc)
         job = tc.post("/v1/mesh/jobs", json={"image": png()}).json()
         j = wait_job(tc, job["id"])
@@ -389,7 +389,7 @@ def test_missing_extension_is_explained(tmp_path):
     broken = tmp_path / "trellis"
     shutil.copytree(FAKE, broken)
     shutil.rmtree(broken / "o_voxel")
-    with make_client(CLEF_MESH_MOCK="false", CLEF_MESH_PYTHON=sys.executable, CLEF_MESH_TRELLIS_DIR=str(broken)) as tc:
+    with make_client(CHS_MESH_MOCK="false", CHS_MESH_PYTHON=sys.executable, CHS_MESH_TRELLIS_DIR=str(broken)) as tc:
         deadline = time.time() + 20
         while time.time() < deadline:
             s = tc.get("/v1/services/mesh").json()
@@ -405,7 +405,7 @@ def test_dinov3_compat_for_transformers_5():
     """TRELLIS.2 reads DINOv3's layers as model.layer; transformers 5 moved them to model.model.layer."""
     from types import SimpleNamespace
 
-    from clef_server.mesh.worker import dinov3_compat
+    from chs_server.mesh.worker import dinov3_compat
 
     class Module:  # resolves attributes like torch.nn.Module: registered submodules live in _modules
         def __init__(self, **children):
@@ -433,10 +433,10 @@ def test_cumesh_running_out_once_is_retried_after_freeing_the_cache():
     """CuMesh allocates outside PyTorch; when PyTorch's cache holds the card, its first try can fail."""
     import sys
 
-    from clef_server.mesh import worker as worker_mod
+    from chs_server.mesh import worker as worker_mod
 
     os.environ.update({"FAKE_WORKER_DIR": os.path.dirname(worker_mod.__file__), "FAKE_FILL_OOM_ONCE": "1"})
-    with make_client(CLEF_MESH_MOCK="false", CLEF_MESH_PYTHON=sys.executable, CLEF_MESH_TRELLIS_DIR=FAKE) as tc:
+    with make_client(CHS_MESH_MOCK="false", CHS_MESH_PYTHON=sys.executable, CHS_MESH_TRELLIS_DIR=FAKE) as tc:
         wait_ready(tc)
         job = wait_job(tc, tc.post("/v1/mesh/jobs", json={"image": png()}).json()["id"])
         assert job["status"] == "done", job
@@ -447,10 +447,10 @@ def test_cumesh_running_out_once_is_retried_after_freeing_the_cache():
 def test_a_gpu_failure_explains_itself_and_restarts_the_worker_clean():
     import sys
 
-    from clef_server.mesh import worker as worker_mod
+    from chs_server.mesh import worker as worker_mod
 
     os.environ.update({"FAKE_WORKER_DIR": os.path.dirname(worker_mod.__file__), "FAKE_RUN_CUDA_OOM": "1"})
-    with make_client(CLEF_MESH_MOCK="false", CLEF_MESH_PYTHON=sys.executable, CLEF_MESH_TRELLIS_DIR=FAKE) as tc:
+    with make_client(CHS_MESH_MOCK="false", CHS_MESH_PYTHON=sys.executable, CHS_MESH_TRELLIS_DIR=FAKE) as tc:
         first = wait_ready(tc)["details"]["worker"]["pid"]
         job = wait_job(tc, tc.post("/v1/mesh/jobs", json={"image": png()}).json()["id"])
         assert job["status"] == "failed" and job["error"]["code"] == "out_of_memory", job
@@ -468,7 +468,7 @@ def test_a_gpu_failure_explains_itself_and_restarts_the_worker_clean():
 
 def test_windows_out_of_memory_is_named_even_under_trellis_retry():
     """TRELLIS.2 retries a failed model load under another name, so a 404 can hide "paging file is too small"."""
-    from clef_server.mesh.worker import friendly_error
+    from chs_server.mesh.worker import friendly_error
 
     class RepositoryNotFoundError(OSError):
         pass

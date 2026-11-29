@@ -6,7 +6,7 @@
 .DESCRIPTION
   Steps (each is skipped when it doesn't apply):
     1. -Pull: git pull --ff-only (when this folder is a git checkout)
-    2. stop the ClefServer Windows service, so pip can replace files it has loaded
+    2. stop the CoreHomeServer Windows service, so pip can replace files it has loaded
     3. pip install -e . with the extras already in use (gpu/store when torch is installed)
     4. run the tests (mock model, no GPU, takes seconds); -SkipTests to skip
     5. start the service again and wait for /health
@@ -18,7 +18,7 @@
   update.cmd -Pull
   update.cmd -SkipTests
 #>
-param([switch]$Pull, [switch]$SkipTests, [string]$Name = "ClefServer", [int]$WaitSeconds = 120)
+param([switch]$Pull, [switch]$SkipTests, [string]$Name = "CoreHomeServer", [int]$WaitSeconds = 120)
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -37,6 +37,10 @@ if ($Pull) {
 }
 
 $svc = Get-Service -Name $Name -ErrorAction SilentlyContinue
+if (-not $svc -and -not $PSBoundParameters.ContainsKey("Name")) {
+  $svc = Get-Service -Name "ClefServer" -ErrorAction SilentlyContinue  # installed before the CHS_ rename
+  if ($svc) { $Name = "ClefServer"; Write-Warning "The service still has its old name, ClefServer. Run service.cmd -Install once to move it to CoreHomeServer." }
+}
 $service = Join-Path $Root "scripts\service.ps1"
 if ($svc -and $svc.Status -ne "Stopped") {
   Step "Stopping the $Name service"
@@ -51,6 +55,9 @@ $lock = Join-Path $PSScriptRoot "constraints-core.txt"   # the pinned, known-goo
 & $Py -m pip install -e ".$extras" @C --quiet --disable-pip-version-check
 if ($LASTEXITCODE -ne 0) { Write-Warning "pip install failed"; $failed = $true }
 
+Step "Checking .env setting names"
+& $Py -m chs_server.migrate_env   # renames old CLEF_* settings to CHS_* (keeps .env.clef-backup)
+
 if (-not $SkipTests) {
   Step "Running tests"
   & $Py -m pytest -q tests
@@ -62,7 +69,7 @@ if ($svc) {
   & powershell -NoProfile -ExecutionPolicy Bypass -File $service -Start -Name $Name -NoPause
   $port = 8080
   if (Test-Path ".env") {
-    $line = Select-String -Path ".env" -Pattern '^\s*CLEF_PORT\s*=\s*(\d+)' | Select-Object -First 1
+    $line = Select-String -Path ".env" -Pattern '^\s*(?:CHS|CLEF)_PORT\s*=\s*(\d+)' | Select-Object -First 1
     if ($line) { $port = [int]$line.Matches[0].Groups[1].Value }
   }
   $deadline = (Get-Date).AddSeconds($WaitSeconds)

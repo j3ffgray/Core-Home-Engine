@@ -3,9 +3,9 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "clef-server"
+name = "chs-server"
 version = "0.1.0"
-description = "LAN service host: Clef-Flash decisions, Amaran lights, a multimodal content store, TAPNext++ point tracking, FLUX.2 klein image generation and TRELLIS.2 3D meshes"
+description = "LAN service host: Clef-Flash decisions, Amaran lights, a multimodal content store, TAPNext++ point tracking, FLUX.2 klein image generation, TRELLIS.2 3D meshes and Puppeteer rigging"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
@@ -39,7 +39,7 @@ store = [
   "sentence-transformers[image,audio]>=6.1",
   "soundfile>=0.12",
 ]
-# Point tracking: TAPNext++ (its PyTorch model code is vendored in clef_server/vendor/tapnext).
+# Point tracking: TAPNext++ (its PyTorch model code is vendored in chs_server/vendor/tapnext).
 # torch and torchvision come from the CUDA wheel index (scripts/setup.ps1 installs them).
 track = [
   "einops>=0.8",
@@ -50,6 +50,7 @@ image = [
   "diffusers>=0.42",
 ]
 # 3D meshes: nothing here. TRELLIS.2 runs in its own environment (.venv-mesh), made by setup-mesh.cmd.
+# Rigging: nothing here either. Puppeteer runs inside WSL2, installed by setup-rig.cmd.
 # Optional fast kernels for Qwen3.5's linear-attention layers. Without them the model
 # still runs, just on a slower torch path. On Windows, triton comes from triton-windows.
 kernels = [
@@ -59,15 +60,15 @@ kernels = [
 ]
 
 [project.scripts]
-clef-server = "clef_server.__main__:main"
-clef-download = "clef_server.download:main"
-clef-selftest = "clef_server.selftest:main"
+chs-server = "chs_server.__main__:main"
+chs-download = "chs_server.download:main"
+chs-selftest = "chs_server.selftest:main"
 
-[tool.setuptools]
-packages = ["clef_server", "clef_server.store", "clef_server.track", "clef_server.imagegen", "clef_server.mesh", "clef_server.vendor", "clef_server.vendor.tapnext"]
+[tool.setuptools.packages.find]
+include = ["chs_server*"]
 
 [tool.setuptools.package-data]
-clef_server = ["static/*", "static/vendor/three/*", "static/vendor/three/addons/*/*", "vendor/tapnext/LICENSE"]
+chs_server = ["static/*", "flows/*/*.html", "static/vendor/three/*", "static/vendor/three/addons/*/*", "vendor/tapnext/LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

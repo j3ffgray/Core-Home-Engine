@@ -2,7 +2,7 @@
 
     python -m tests.fake_ha            # ws://127.0.0.1:8123/api/websocket, token "test-token"
 
-Then start ClefServer with CLEF_HA_URL=http://127.0.0.1:8123 and CLEF_HA_TOKEN=test-token,
+Then start CORE with CHS_HA_URL=http://127.0.0.1:8123 and CHS_HA_TOKEN=test-token,
 and open the console's Home Assistant tab.
 """
 

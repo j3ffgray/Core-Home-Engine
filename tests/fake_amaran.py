@@ -3,7 +3,7 @@
     python -m tests.fake_amaran            # v2 on ws://127.0.0.1:33782/ws
     python -m tests.fake_amaran --legacy   # v1 on ws://127.0.0.1:12345
 
-Then start ClefServer as usual and open /lights.
+Then start CORE as usual and open /lights.
 """
 
 from __future__ import annotations

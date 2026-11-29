@@ -1,5 +1,5 @@
 "use strict";
-// Stands in for `python -m clef_server` in tests: answers /health like CORE and exits 0 on shutdown.
+// Stands in for `python -m chs_server` in tests: answers /health like CORE and exits 0 on shutdown.
 const http = require("node:http");
 const port = Number(process.argv[2]);
 const mode = process.argv[3] || "ok";

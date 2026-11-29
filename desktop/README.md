@@ -15,9 +15,9 @@ Node.js 20 or newer is needed to run or build the app (not to use an installed b
 ## What happens when it opens
 
 1. **Another CORE server**, if you chose one (File → Change Server…): it checks `<address>/health` and opens that console. Closing the app leaves that server alone.
-2. **The CORE folder on this computer**, found from `CORE_HOME`, the folder you last chose, or the folder above `desktop/`. It reads `CLEF_PORT`, `CLEF_HOST`, `CLEF_API_KEY` and `CLEF_ADMIN_KEY` from `.env` (environment variables win, as they do for the server).
+2. **The CORE folder on this computer**, found from `CORE_HOME`, the folder you last chose, or the folder above `desktop/`. It reads `CHS_PORT`, `CHS_HOST`, `CHS_API_KEY` and `CHS_ADMIN_KEY` from `.env` (environment variables win, as they do for the server).
    * If a CORE server already answers on that port (`start.cmd`, the Windows service), the window **attaches** to it and leaves it running when you close the app.
-   * Otherwise it **starts** `python -m clef_server` with the folder's `.venv` (`.venv\Scripts\python.exe`, or `.venv/bin/python3` on macOS; `CORE_PYTHON` overrides it), with no console window. Output goes to `logs/CORE.desktop.log`, and the start screen shows it live.
+   * Otherwise it **starts** `python -m chs_server` with the folder's `.venv` (`.venv\Scripts\python.exe`, or `.venv/bin/python3` on macOS; `CORE_PYTHON` overrides it), with no console window. Output goes to `logs/CORE.desktop.log`, and the start screen shows it live.
 3. **Neither**: it asks you to choose the CORE folder or type a server address, and remembers the answer.
 
 When the app started the server, closing the window shuts the server down gracefully (`POST /v1/system/shutdown`: services stop and the model is unloaded), and kills it only if it hasn't exited after 25 seconds. Pressing **Shut Down** in the console stops the server, and the app closes itself a moment later.
@@ -41,8 +41,8 @@ The icon is `build/icon.png` (1024×1024); electron-builder makes the `.ico` and
 
 The app runs on macOS as-is. The CORE server is built around an NVIDIA GPU (CUDA, bitsandbytes), so on a Mac either:
 
-* **connect to the GPU PC**: choose File → Change Server… and enter its address, such as `192.168.1.40:8080` (open the PC's firewall with `scripts\open-firewall.ps1` first, and set `CLEF_ADMIN_KEY` if you want to switch services from the Mac; enter it in the console under Settings), or
-* **run the server locally without a GPU**: `python3 -m venv .venv && .venv/bin/pip install -e .`, then set `CLEF_MOCK=true` in `.env`. The model and embedder are fakes, which is enough for UI and API work.
+* **connect to the GPU PC**: choose File → Change Server… and enter its address, such as `192.168.1.40:8080` (open the PC's firewall with `scripts\open-firewall.ps1` first, and set `CHS_ADMIN_KEY` if you want to switch services from the Mac; enter it in the console under Settings), or
+* **run the server locally without a GPU**: `python3 -m venv .venv && .venv/bin/pip install -e .`, then set `CHS_MOCK=true` in `.env`. The model and embedder are fakes, which is enough for UI and API work.
 
 ## Tests
 

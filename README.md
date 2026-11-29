@@ -1,17 +1,44 @@
 # CORE
 
-### One process on your shop PC that hosts several LAN services, each of which you can switch on and off at runtime:
+One process on your PC that hosts several local services (Core Home Engine; the Python package is `chs_server`). Each service can be switched on and off while it runs. They cover decisions with a local model, lights, a content store, point tracking, image generation, 3D meshes, rigging and character animation, all behind one console and one API.
 
+## Quick install (Windows)
 
-#### tl:dr; install instructions:
-- Install the basics: the NVIDIA driver, then winget install -e --id Git.Git and winget install -e --id Python.Python.3.12. Open a new terminal afterwards.
-- Download the code: git clone https://github.com/j3ffgray/Core-Home-Engine
-- Run setup.cmd. It builds the environment and makes a fresh .env.
-- Fill in that PC’s .env (keys, Home Assistant address and so on).
-- Run start.cmd and open http://localhost:8080. Models download the first time each service is used.
-- For 3D meshes: install Python 3.10, the CUDA 12.8 toolkit and Visual Studio Build Tools (all listed in the README table), then run setup-mesh.cmd and add the Hugging Face token. The Windows source patches run automatically, so it shouldn’t need any of the troubleshooting we went through.
-- To pull in your later changes: run update.cmd -Pull on that PC.
-- To run as desktop app, run desktop.cmd
+1. Install the basics, then open a **new** terminal: the NVIDIA driver, and
+   ```bat
+   winget install -e --id Git.Git
+   winget install -e --id OpenJS.NodeJS.LTS
+   winget install -e --id Python.Python.3.12
+   ```
+2. Get the code:
+   ```bat
+   git clone https://github.com/j3ffgray/Core-Home-Engine C:\CORE
+   cd C:\CORE
+   ```
+3. Run the guided setup:
+   ```bat
+   npm run setup
+   ```
+
+`npm run setup` does three things in order:
+
+1. **Installs CORE**: `scripts\setup.ps1` makes `.venv`, installs CUDA PyTorch and CORE, and creates `.env`. A PC that is already installed skips this step.
+2. **Opens a short walkthrough in your browser** (a page on `127.0.0.1`, served by the setup script): check this PC, set the port, keys and Home Assistant, choose services, install the add-ons you want, and try a test start.
+3. **Opens the desktop app** when you press **Open CORE**. The app starts the server itself and shows the console.
+
+Add flags after `--`: `npm run setup -- --mock` installs without the GPU packages (try the console with fake models), `--cuda cu126` picks another PyTorch build, `--reinstall` runs the installer again, `--skip-install` goes straight to the walkthrough, `--port 8100` moves the walkthrough page. `npm run setup:preview` runs the walkthrough as a dry run that installs nothing and writes only to `data\onboard\dry-run\`. `npm test` runs the walkthrough's own tests.
+
+The walkthrough only changes the settings it shows (port, keys, which services start, Home Assistant, the Hugging Face token). Secrets you type go into `.env` and are never sent back to the page. Prefer a terminal? The same steps are available by hand:
+
+| Task | Command |
+|---|---|
+| Install | `setup.cmd` (add `-MockOnly` for no GPU) |
+| Run | `start.cmd`, then open http://localhost:8080 |
+| Desktop app | `desktop.cmd` (or `npm run desktop`) |
+| 3D meshes | `setup-mesh.cmd`, plus a Hugging Face token in `.env` |
+| Rigging | `setup-rig.cmd` (installs Puppeteer into WSL2) |
+| Motion | `setup-kimodo.cmd`, `setup-motionbricks.cmd` |
+| Update | `update.cmd -Pull` |
 
 
 | Service | What it does | Console tab | API |
@@ -23,39 +50,34 @@
 | **Point tracking** | Google DeepMind's [TAPNext++](https://arxiv.org/abs/2604.10582): open a session with points, stream video frames, and get every point's position and visibility back for each frame. Points can be added mid-stream; live sessions are batched on the GPU | `/#track` | `/v1/track/ws` |
 | **Image generation** | Black Forest Labs' [FLUX.2 \[klein\] 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B), tuned for fast 512×512 frames: text-to-image and editing with reference images, re-rendered live over WebSocket as the prompt, seed or reference changes | `/#image` | `/v1/image/ws`, `/v1/image/generate` |
 | **3D meshes** | Microsoft's [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (4B): send an image, a prompt, or both, and get a textured GLB with PBR materials. A prompt is drawn into a picture by Image generation first. Runs in its own worker process and environment (`setup-mesh.cmd`) | `/#mesh` | `/v1/mesh/jobs`, `/v1/mesh/generate` |
+| **Rigging** | Seed3D's [Puppeteer](https://github.com/Seed3D/Puppeteer): send a GLB and get the same GLB back with a skeleton and skin weights. Its materials and textures are untouched. Comes with a `rig.json` of limb labels and IK chains. Uses Puppeteer's recommended setup, inside WSL2 (`setup-rig.cmd`) | `/#rig` | `/v1/rig/jobs`, `/v1/rig/generate` |
+| **Bone labeling** | Maps a rigged humanoid GLB onto SOMA's 30 joints (`bonemap.json`) | `/#bonemap` | `/v1/bonemap/jobs` |
+| **Retarget** | Puts SOMA motion onto your rigged character as an animated GLB, or live over a socket | `/#retarget` | `/v1/retarget/jobs`, `/v1/retarget/ws` |
+| **Kimodo** | Text to SOMA motion and key poses (NVIDIA). Runs in its own environment (`setup-kimodo.cmd`) | `/#kimodo` | `/v1/kimodo/jobs` |
+| **MotionBricks** | Key poses or a locomotion timeline to smooth SOMA motion, with live steering (NVIDIA). Own environment (`setup-motionbricks.cmd`) | `/#motionbricks` | `/v1/motionbricks/jobs` |
+
+**Flows** chain these services into one run, for example *Animate character*: see [Motion pipeline and Flows](#motion-pipeline-and-flows).
 
 The **console** at `http://<server>:8080/` lists the services with an on/off switch each. Every service has a tab with a **Test** page (the tool for trying it out), **Diagnostics**, its own **Logs**, and its **API** endpoints. Switches are remembered across restarts. The whole thing can be installed as a **Windows service** that starts with the PC, or run as a **desktop app** (Windows and macOS) that opens the console in its own window: see [Desktop app](#desktop-app).
 
-`CLEF_MOCK=true` swaps in a fake model and a fake embedder, so the UI, the APIs and the tests all run without a GPU.
+`CHS_MOCK=true` swaps in a fake model and a fake embedder, so the UI, the APIs and the tests all run without a GPU.
 
 ## Install on a Windows PC
 
-You need an NVIDIA driver, [Git](https://git-scm.com/download/win) and Python 3.10–3.14 (3.12 is preferred). In a terminal:
-
-```bat
-winget install -e --id Git.Git
-winget install -e --id Python.Python.3.12
-```
-
-Then open a **new** terminal (so it finds them), and get the code. Pick any folder you like; `C:\CORE` here:
-
-```bat
-git clone https://github.com/<you>/CoreServer.git C:\CORE
-cd C:\CORE
-```
-
-(The repository is private? Git asks you to sign in to GitHub in a browser window the first time.) Then follow the quick start below. Model weights aren't in the repository: they download on first use, into `models\`.
+The [Quick install](#quick-install-windows) above is the short path. The details: you need an NVIDIA driver, [Git](https://git-scm.com/download/win), [Node.js](https://nodejs.org) 20 or newer (for `npm run setup` and the desktop app) and Python 3.10–3.14 (3.12 is preferred). The repository is at `https://github.com/j3ffgray/Core-Home-Engine`; clone it into any folder (`C:\CORE` here). If it's private, Git asks you to sign in to GitHub in a browser window the first time. Model weights aren't in the repository: they download on first use, into `models\`.
 
 What a new PC needs, and which part of CORE needs it:
 
 | | Everything | 3D meshes (optional, `setup-mesh.cmd`) |
 |---|---|---|
-| NVIDIA driver, Git | ✓ | ✓ |
+| NVIDIA driver, Git, Node.js 20+ | ✓ | ✓ |
 | Python | 3.12 (3.10–3.14) | **also** 3.10: `winget install -e --id Python.Python.3.10` |
 | CUDA toolkit | – | **12.8**, from [NVIDIA's archive](https://developer.nvidia.com/cuda-toolkit-archive) (Custom install: untick the driver) |
 | Visual Studio 2022 Build Tools, "Desktop development with C++" | – | ✓ (`setup-mesh.cmd` prints the winget command) |
-| Hugging Face token with access to DINOv3 and RMBG-2.0 | – | ✓, in `.env` as `CLEF_MESH_HF_TOKEN` |
+| Hugging Face token with access to DINOv3 and RMBG-2.0 | – | ✓, in `.env` as `CHS_MESH_HF_TOKEN` |
 | Disk | ~25 GB (Clef + embedder) | +~20 GB |
+
+Rigging needs WSL2 (its installer sets it up), Kimodo needs nothing beyond the NVIDIA driver, and MotionBricks needs Git LFS and `uv` (`winget install -e --id GitHub.GitLFS`, `winget install -e --id astral-sh.uv`).
 
 Settings live in `.env`, which is never in the repository: `setup.cmd` makes it from `.env.example` on each PC, and you fill in that PC's keys and addresses. To move your settings, copy `.env` across by hand (it holds secrets, so not through GitHub).
 
@@ -85,17 +107,17 @@ start.cmd              &:: console at http://localhost:8080/
 
 To try the server with no GPU or download, run `setup.cmd -MockOnly`, then `start.cmd -Mock`. Any flag from the `.ps1` scripts works with the `.cmd` launchers, for example `setup.cmd -Python 3.11` or `start.cmd -Port 9000`.
 
-On startup the server logs its LAN URLs. Other machines can reach it once you run `powershell -ExecutionPolicy Bypass -File scripts\open-firewall.ps1` from an elevated terminal. If the network isn't trusted, set `CLEF_API_KEY`, and set `CLEF_ADMIN_KEY` so that only you can change services and device exposure from other machines (see [API keys](#api-keys)).
+On startup the server logs its LAN URLs. Other machines can reach it once you run `powershell -ExecutionPolicy Bypass -File scripts\open-firewall.ps1` from an elevated terminal. If the network isn't trusted, set `CHS_API_KEY`, and set `CHS_ADMIN_KEY` so that only you can change services and device exposure from other machines (see [API keys](#api-keys)).
 
 ### GPU memory (24 GB cards)
 
-| `CLEF_QUANTIZATION` | Weights | Notes |
+| `CHS_CLEF_QUANTIZATION` | Weights | Notes |
 |---|---|---|
 | `8bit` (default) | ~10 GB | Safe on 24 GB with full 16k contexts and batching |
 | `4bit` | ~6 GB | Least VRAM; NF4 is often *faster* than 8-bit. Worth benchmarking. |
 | `none` (BF16) | ~18.8 GB | Matches the reference numerics; only short contexts and small batches fit on 24 GB |
 
-The vision tower and `lm_head` are never quantized. If you run out of memory, lower `CLEF_MAX_BATCH_TOKENS` (for example to 8192) or `CLEF_MAX_LENGTH`. If a batch hits CUDA OOM, the engine retries each request on its own automatically.
+The vision tower and `lm_head` are never quantized. If you run out of memory, lower `CHS_CLEF_MAX_BATCH_TOKENS` (for example to 8192) or `CHS_CLEF_MAX_LENGTH`. If a batch hits CUDA OOM, the engine retries each request on its own automatically.
 
 Everything shares one GPU. Rough figures for a 24 GB card (the **Diagnostics** tab of each service shows the real numbers, and `selftest.cmd` measures them):
 
@@ -104,19 +126,20 @@ Everything shares one GPU. Rough figures for a 24 GB card (the **Diagnostics** t
 | Clef decisions, `8bit` | ~12 GB loaded, plus batching headroom | `4bit` ~8 GB |
 | Content store embedder | ~1–2 GB | only while the store is on |
 | Point tracking, 256px | ~1 GB weights + **~100 MB per open session** | the recurrent state lives on the GPU; the 512px model needs ~4× the state |
-| Image generation, defaults | ~7.8 GB transformer + ~2.6 GB text encoder (nf4) + ~1–2 GB working memory | `CLEF_IMAGE_WEIGHTS=fp8` saves ~3.9 GB; `CLEF_IMAGE_TEXT_ENCODER=offload` saves ~2.6 GB |
-| 3D meshes (TRELLIS.2), low-VRAM | almost nothing between jobs; one stage's model plus its working memory during a job (not measured yet: the Diagnostics tab shows the peak) | a separate process; `CLEF_MESH_LOW_VRAM=false` keeps all ~16 GB on the GPU |
+| Image generation, defaults | ~7.8 GB transformer + ~2.6 GB text encoder (nf4) + ~1–2 GB working memory | `CHS_IMAGE_WEIGHTS=fp8` saves ~3.9 GB; `CHS_IMAGE_TEXT_ENCODER=offload` saves ~2.6 GB |
+| 3D meshes (TRELLIS.2), low-VRAM | almost nothing between jobs; one stage's model plus its working memory during a job (not measured yet: the Diagnostics tab shows the peak) | a separate process; `CHS_MESH_LOW_VRAM=false` keeps all ~16 GB on the GPU |
+| Rigging (Puppeteer) | nothing between jobs; one step's model plus its working memory while it runs (not measured yet) | each step is its own process in WSL, so its memory is gone when the step ends. `CHS_RIG_MIN_FREE_GB` (4 GB to start with) holds a step back when the card is fuller than that |
 
 Clef in 8-bit, tracking and image generation together don't fit on 24 GB: with all three loaded, 23.5 GB is allocated before a single image is drawn. When image generation is on, switch Clef to `4bit` or off, or use `fp8` image weights. Each service runs on its own CUDA stream, so they interleave instead of queueing behind one another.
 
 Two guards keep an over-full card from failing silently. On Windows, the NVIDIA driver can spill GPU memory into system RAM when the card is full, and then everything slows to a crawl without an error.
 
-- **`CLEF_GPU_MEMORY_FRACTION=0.95`** caps PyTorch below the card's size, so running out raises a clear out-of-memory error instead.
-- **`CLEF_GPU_MEMORY_CHECK=true`** makes each model check that it fits next to what's already loaded before it loads. If it doesn't fit, the service reports how much it needs, how much is free, and what to switch off.
+- **`CHS_GPU_MEMORY_FRACTION=0.95`** caps PyTorch below the card's size, so running out raises a clear out-of-memory error instead.
+- **`CHS_GPU_MEMORY_CHECK=true`** makes each model check that it fits next to what's already loaded before it loads. If it doesn't fit, the service reports how much it needs, how much is free, and what to switch off.
 
 ### Model storage and updates
 
-The model lives as plain files in `models\clef-flash` (set `CLEF_MODEL_DIR` to move it, for example to another drive). Every startup loads it from there without contacting Hugging Face. The server only downloads when that folder is empty or incomplete.
+The model lives as plain files in `models\clef-flash` (set `CHS_CLEF_MODEL_DIR` to move it, for example to another drive). Every startup loads it from there without contacting Hugging Face. The server only downloads when that folder is empty or incomplete.
 
 ```bat
 download.cmd           &:: download once if missing; otherwise nothing
@@ -132,7 +155,7 @@ Qwen3.5's linear-attention layers run faster with `flash-linear-attention`, whic
 
 ## Desktop app
 
-`desktop.cmd` opens CORE in its own window instead of a browser tab. It needs [Node.js](https://nodejs.org) 20 or newer; the first run installs the app's packages into `desktop\node_modules`.
+`desktop.cmd` (or `npm run desktop`) opens CORE in its own window instead of a browser tab; `npm run setup` ends by opening it. It needs [Node.js](https://nodejs.org) 20 or newer; the first run installs the app's packages into `desktop\node_modules`.
 
 - If CORE is already running (`start.cmd`, the Windows service), the window attaches to it and leaves it running when you close the app.
 - Otherwise the app starts the server from `.venv` itself, with no console window, and shuts it down gracefully when you close the app (or closes itself after you press **Shut Down**). The server's output goes to `logs\CORE.desktop.log`.
@@ -146,7 +169,7 @@ Open `http://localhost:8080/`. The left column lists the services: a dot for the
 
 The **GPU** card at the top of the Overview shows how the card's memory is shared. Each service's models are colored by service. Working memory, PyTorch's cache, other programs and free memory follow in grey, and a line marks the limit CORE stops at. Next to each service is what it's doing right now, such as "28 frames/s · 3.4 ms each". The same bar, in small, sits under Overview in the sidebar.
 
-Switches are saved to `data\services.json`. Until you've flipped one, its default comes from `CLEF_MODEL_ENABLED`, `CLEF_AMARAN_ENABLED`, `CLEF_HA_ENABLED` or `CLEF_STORE_ENABLED`.
+Switches are saved to `data\services.json`. Until you've flipped one, its default comes from `CHS_CLEF_ENABLED`, `CHS_AMARAN_ENABLED`, `CHS_HA_ENABLED` or `CHS_STORE_ENABLED`.
 
 The same controls over HTTP:
 
@@ -168,10 +191,10 @@ The older pages still work on their own: `/ui/clef` (playground), `/ui/lights`, 
 
 There are two optional keys:
 
-- **`CLEF_API_KEY`** guards the ordinary APIs that clients and experiments use.
-- **`CLEF_ADMIN_KEY`** guards administration: the service switches, logs, `POST /v1/lights/command`, and everything about Home Assistant exposure. The admin key also works anywhere the ordinary key does.
+- **`CHS_API_KEY`** guards the ordinary APIs that clients and experiments use.
+- **`CHS_ADMIN_KEY`** guards administration: the service switches, logs, `POST /v1/lights/command`, and everything about Home Assistant exposure. The admin key also works anywhere the ordinary key does.
 
-If `CLEF_ADMIN_KEY` is empty, admin requests are accepted **only from the server PC itself** (a loopback address such as `http://localhost:8080`). The console works there with no setup, and machines on the LAN can't switch services off or expose devices. Opening the console on the server PC through its LAN address counts as coming from the LAN.
+If `CHS_ADMIN_KEY` is empty, admin requests are accepted **only from the server PC itself** (a loopback address such as `http://localhost:8080`). The console works there with no setup, and machines on the LAN can't switch services off or expose devices. Opening the console on the server PC through its LAN address counts as coming from the LAN.
 
 Give experiments the ordinary key and keep the admin key for yourself. In the console, enter it under **Settings → API keys** (top right). Over HTTP, send it as `X-Admin-Key: …`, or as `?admin_key=…` for clients that can't set headers.
 
@@ -180,9 +203,9 @@ Give experiments the ordinary key and keep the admin key for yourself. In the co
 ### Data model
 
 - An **artifact** is one upload: everything that arrived together (a note and three photos, a video, ...). It is the stable id that its records hang off.
-- A **record** is one piece of an artifact, with a `kind`: `text`, `image`, `audio`, `video`, `video_frame`, or `file` (PDFs and anything else are stored now and can get embedded later). Text up to `CLEF_STORE_INLINE_MAX_BYTES` (64 KB) is kept in the row. Everything else is written to `data\store\blobs\` under its SHA-256, so identical files are stored once. Each record has a `path` (the file on this PC) and a `url` (`/v1/store/records/{id}/content`) that any device on the LAN can fetch.
-- Every record gets its own **embedding** (768 floats, or 512/256/128 with `CLEF_STORE_EMBED_DIM`). Embedding runs in the background, so `embed_status` goes `pending` → `done` (or `skipped`/`error`).
-- **Videos** are also split up: a still every `CLEF_STORE_FRAME_INTERVAL_S` seconds becomes a `video_frame` record, and the soundtrack becomes an `audio` record (16 kHz WAV). Both have `derived_from` pointing at the video, and each is embedded on its own. The whole video is embedded as well. The ffmpeg that does this comes with the `imageio-ffmpeg` package.
+- A **record** is one piece of an artifact, with a `kind`: `text`, `image`, `audio`, `video`, `video_frame`, or `file` (PDFs and anything else are stored now and can get embedded later). Text up to `CHS_STORE_INLINE_MAX_BYTES` (64 KB) is kept in the row. Everything else is written to `data\store\blobs\` under its SHA-256, so identical files are stored once. Each record has a `path` (the file on this PC) and a `url` (`/v1/store/records/{id}/content`) that any device on the LAN can fetch.
+- Every record gets its own **embedding** (768 floats, or 512/256/128 with `CHS_STORE_EMBED_DIM`). Embedding runs in the background, so `embed_status` goes `pending` → `done` (or `skipped`/`error`).
+- **Videos** are also split up: a still every `CHS_STORE_FRAME_INTERVAL_S` seconds becomes a `video_frame` record, and the soundtrack becomes an `audio` record (16 kHz WAV). Both have `derived_from` pointing at the video, and each is embedded on its own. The whole video is embedded as well. The ffmpeg that does this comes with the `imageio-ffmpeg` package.
 - **Committed artifacts never change.** To change one, upload a **revision**: a new artifact whose `parent_id` is the old one (`parent_id` is empty for a fresh upload) and whose `version` is one higher. The new artifact starts with all of the parent's records. New records are added. A record sent with `replaces: <old record id>` is a *modified* record: it is a new row, and the old one drops out of the new version. Records listed in `remove` drop out too, and so does anything derived from them, such as a video's frames. Unchanged records are **shared** with the parent through the `artifact_records` table rather than copied, so every version stays complete and `GET /v1/store/artifacts/{id}/diff` can list what was added, modified, removed and left unchanged.
 
 SQLite tables: `artifacts` (id, parent_id, root_id, version, status, title, source, meta, timestamps, manifest hash), `records` (id, artifact_id that introduced it, kind, mime, name, content or blob path, size, sha256, derived_from, replaces, meta, embedding and its status), and `artifact_records` (which records make up each version). Ids are UUIDv7, so they sort by time.
@@ -227,17 +250,17 @@ curl -X POST http://server:8080/v1/store/search -H "Content-Type: application/js
 
 ### Embeddings
 
-`setup.cmd` installs the embedder: sentence-transformers 6.1 or later, which loads `google/embeddinggemma-2`, about 1.5 GB. It downloads into `models\hf` the first time the store starts, then sits next to Clef on the GPU in bfloat16. Text is embedded with the model's `Document` prompt and search queries with `SearchQuery`. ClefServer decodes audio and samples video frames with ffmpeg itself, so any format works. Leave modalities out of `CLEF_STORE_EMBED_MODALITIES` to skip loading their encoders. Search compares every stored vector in memory, which takes milliseconds at shop scale. Scores are comparable within one kind but not across kinds (the model card says so), so filter by `kinds` when that matters.
+`setup.cmd` installs the embedder: sentence-transformers 6.1 or later, which loads `google/embeddinggemma-2`, about 1.5 GB. It downloads into `models\hf` the first time the store starts, then sits next to Clef on the GPU in bfloat16. Text is embedded with the model's `Document` prompt and search queries with `SearchQuery`. CORE decodes audio and samples video frames with ffmpeg itself, so any format works. Leave modalities out of `CHS_STORE_EMBED_MODALITIES` to skip loading their encoders. Search compares every stored vector in memory, which takes milliseconds at shop scale. Scores are comparable within one kind but not across kinds (the model card says so), so filter by `kinds` when that matters.
 
 If the embedder can't load (for example, the package is missing), uploads still work. The records wait as `pending`, the store's Diagnostics tab shows why, and they're embedded once it loads.
 
 ## Point tracking
 
-[TAPNext++](https://arxiv.org/abs/2604.10582) (CVPR 2026 Findings) tracks any point you choose through a video, one frame at a time. It is recurrent: each session keeps a fixed-size state on the GPU and never looks at future frames, so it suits live video. The checkpoint (Apache 2.0) is downloaded once into `models\tapnext`. The model code is vendored from [google-deepmind/tapnet](https://github.com/google-deepmind/tapnet) in `clef_server/vendor/tapnext` (unchanged apart from imports), so the full tapnet package and JAX aren't needed. The released PyTorch code uses standard PyTorch attention, so it runs on consumer GPUs and Windows; FlashAttention 3 isn't required.
+[TAPNext++](https://arxiv.org/abs/2604.10582) (CVPR 2026 Findings) tracks any point you choose through a video, one frame at a time. It is recurrent: each session keeps a fixed-size state on the GPU and never looks at future frames, so it suits live video. The checkpoint (Apache 2.0) is downloaded once into `models\tapnext`. The model code is vendored from [google-deepmind/tapnet](https://github.com/google-deepmind/tapnet) in `chs_server/vendor/tapnext` (unchanged apart from imports), so the full tapnet package and JAX aren't needed. The released PyTorch code uses standard PyTorch attention, so it runs on consumer GPUs and Windows; FlashAttention 3 isn't required.
 
-- **Models**: `CLEF_TRACK_MODEL=tapnextpp` (256×256 input, the fastest) or `tapnextpp_512` (the 512×512 fine-tune). Either way, frames are resized to a square on the server, so send them at roughly that size to save bandwidth and decode time.
+- **Models**: `CHS_TRACK_MODEL=tapnextpp` (256×256 input, the fastest) or `tapnextpp_512` (the 512×512 fine-tune). Either way, frames are resized to a square on the server, so send them at roughly that size to save bandwidth and decode time.
 - **Points live in slots**: a session gets 16, 64, 256 or 1024, the smallest that fits `max_points`. A point added mid-stream fills a free slot and is tracked from the next frame. That's how TAPNext handles points that start on a later frame: empty slots are "not queried yet". Removing a point doesn't free its slot.
-- **Batching**: sessions with the same slot count are stepped together in one forward pass, up to `CLEF_TRACK_MAX_BATCH`.
+- **Batching**: sessions with the same slot count are stepped together in one forward pass, up to `CHS_TRACK_MAX_BATCH`.
 - **Policies**: `latest` (the default) keeps only the newest unprocessed frame, for the lowest latency on live video. Skipped frames are counted in each result's `dropped`. `all` queues every frame, for recorded video.
 
 ### WebSocket protocol: `/v1/track/ws`
@@ -282,10 +305,10 @@ asyncio.run(track("clip.mp4"))
 
 [FLUX.2 \[klein\] 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) (Apache 2.0) is a step-distilled model: 4 steps, no classifier-free guidance, text-to-image and editing with up to 4 reference images in one model. It runs through diffusers' `Flux2KleinPipeline`. The first start downloads ~16 GB into the Hugging Face cache (`models\hf`). What's tuned for speed:
 
-- **Prompts are encoded once.** The Qwen3 4B text encoder loads in 4-bit (`CLEF_IMAGE_TEXT_ENCODER`), and encoded prompts stay in a small GPU cache, so a new seed, a new reference frame or a prompt you've used before costs no encoding.
+- **Prompts are encoded once.** The Qwen3 4B text encoder loads in 4-bit (`CHS_IMAGE_TEXT_ENCODER`), and encoded prompts stay in a small GPU cache, so a new seed, a new reference frame or a prompt you've used before costs no encoding.
 - **512×512 by default**: 1024 image tokens per step. Reference images are scaled to about the output's pixel count, so a reference never costs more than the image being drawn.
 - **Latest wins**: a session never queues stale work. Changes made during a render are merged, and only the newest set of parameters is drawn next. Each session has at most two finished frames waiting to be sent.
-- Optional: `CLEF_IMAGE_WEIGHTS=fp8` halves the transformer's memory, and `CLEF_IMAGE_COMPILE=true` uses `torch.compile` (needs Triton). `CLEF_IMAGE_MAX_TEXT_TOKENS=256` shortens the padded prompt, which is faster but may change results.
+- Optional: `CHS_IMAGE_WEIGHTS=fp8` halves the transformer's memory, and `CHS_IMAGE_COMPILE=true` uses `torch.compile` (needs Triton). `CHS_IMAGE_MAX_TEXT_TOKENS=256` shortens the padded prompt, which is faster but may change results.
 
 ### WebSocket protocol: `/v1/image/ws`
 
@@ -312,14 +335,14 @@ One session per connection, opened on connect.
 | You send | What happens |
 |---|---|
 | an image | straight to TRELLIS.2. A PNG with transparency skips its background removal |
-| a prompt | FLUX.2 klein draws it first, wrapped in `CLEF_MESH_TEXT_PROMPT` (one whole object, centred, plain background). Needs Image generation switched on |
+| a prompt | FLUX.2 klein draws it first, wrapped in `CHS_MESH_TEXT_PROMPT` (one whole object, centred, plain background). Needs Image generation switched on |
 | both | klein edits your image with the prompt ("the same chair, in brass"), then TRELLIS.2 |
 
-Every job keeps the picture TRELLIS.2 was given (`input.png`) and what it looked like after background removal (`prepared.png`), next to `model.glb`, in `data\mesh\<job id>\`. When a mesh comes out wrong, the picture is usually why: look at those first. Jobs survive restarts; past `CLEF_MESH_KEEP_JOBS` the oldest are deleted.
+Every job keeps the picture TRELLIS.2 was given (`input.png`) and what it looked like after background removal (`prepared.png`), next to `model.glb`, in `data\mesh\<job id>\`. When a mesh comes out wrong, the picture is usually why: look at those first. Jobs survive restarts; past `CHS_MESH_KEEP_JOBS` the oldest are deleted.
 
 ### Setup
 
-TRELLIS.2 needs PyTorch 2.7 and four compiled CUDA extensions (o-voxel, FlexGEMM, CuMesh, nvdiffrast). They can't share CORE's environment, so TRELLIS.2 gets its own, `.venv-mesh`, and CORE runs it as a **worker process** (`clef_server\mesh\worker.py`) that it talks to over HTTP on 127.0.0.1. Switching the service off ends that process, which gives back all of its GPU and system memory.
+TRELLIS.2 needs PyTorch 2.7 and four compiled CUDA extensions (o-voxel, FlexGEMM, CuMesh, nvdiffrast). They can't share CORE's environment, so TRELLIS.2 gets its own, `.venv-mesh`, and CORE runs it as a **worker process** (`chs_server\mesh\worker.py`) that it talks to over HTTP on 127.0.0.1. Switching the service off ends that process, which gives back all of its GPU and system memory.
 
 ```bat
 setup-mesh.cmd                 &:: .venv-mesh (Python 3.10) + torch 2.7 + xformers + TRELLIS.2 + its extensions
@@ -329,15 +352,15 @@ setup-mesh.cmd -WheelDir D:\w  &:: use prebuilt extension wheels from a folder i
 
 Compiling the extensions needs Visual Studio's C++ build tools and the CUDA toolkit **matching the worker's PyTorch: 12.8** for the default `-Cuda cu128`. PyTorch refuses to build extensions with a different major version, so a CUDA 13 install alone won't do; install 12.8 next to it (toolkits sit side by side) and the script picks it. It checks all of this first and says what's missing. Everything it prints, compiler errors included, is also saved to `logs\setup-mesh.log`. Microsoft only tests TRELLIS.2 on Linux, so on Windows a build can fail on a compiler difference; the script then says which extension failed. [Issue #4](https://github.com/microsoft/TRELLIS.2/issues/4) collects the patches and prebuilt wheels other people use; put wheels you trust in a folder and pass `-WheelDir`.
 
-TRELLIS.2 also downloads two **gated** models: DINOv3 (`facebook/dinov3-vitl16-pretrain-lvd1689m`) and RMBG-2.0 (`briaai/RMBG-2.0`, licensed for non-commercial use). Open each page on huggingface.co while logged in, accept the terms, create a read token, and put it in `.env` as `CLEF_MESH_HF_TOKEN`. Then switch on **3D meshes** in the console. The first start downloads ~16 GB; the tab says "loading TRELLIS.2…" until it's ready.
+TRELLIS.2 also downloads two **gated** models: DINOv3 (`facebook/dinov3-vitl16-pretrain-lvd1689m`) and RMBG-2.0 (`briaai/RMBG-2.0`, licensed for non-commercial use). Open each page on huggingface.co while logged in, accept the terms, create a read token, and put it in `.env` as `CHS_MESH_HF_TOKEN`. Then switch on **3D meshes** in the console. The first start downloads ~16 GB; the tab says "loading TRELLIS.2…" until it's ready.
 
-`CLEF_MESH_MOCK=true` runs a stand-in worker that makes a small sample mesh, so you can try the page and the API before (or without) any of that.
+`CHS_MESH_MOCK=true` runs a stand-in worker that makes a small sample mesh, so you can try the page and the API before (or without) any of that.
 
 ### GPU memory
 
-By default the worker uses TRELLIS.2's own low-VRAM mode: the models wait in system RAM, and each stage's model moves to the GPU only while it runs. Between jobs the worker holds almost nothing on the GPU, so it can stay on next to the other services. During a job it needs room for one stage plus its working memory. `CLEF_MESH_MIN_FREE_GB` (10 GB to start with) refuses a job when less than that is free, instead of letting Windows spill into system RAM and slow it to a crawl. After your first real job, the Diagnostics tab shows the worker's peak (`worker_peak_gb`); set the threshold from that.
+By default the worker uses TRELLIS.2's own low-VRAM mode: the models wait in system RAM, and each stage's model moves to the GPU only while it runs. Between jobs the worker holds almost nothing on the GPU, so it can stay on next to the other services. During a job it needs room for one stage plus its working memory. `CHS_MESH_MIN_FREE_GB` (10 GB to start with) refuses a job when less than that is free, instead of letting Windows spill into system RAM and slow it to a crawl. After your first real job, the Diagnostics tab shows the worker's peak (`worker_peak_gb`); set the threshold from that.
 
-A text job draws with klein first, so klein and TRELLIS.2 both need room. With Clef in 8-bit on as well (~12 GB), that won't fit on 24 GB: switch Clef off or to `4bit`, or use `CLEF_IMAGE_WEIGHTS=fp8`. Detail matters most: `512` is quick, `1024` (the default) is the usual choice, and `1536` is slow and the heaviest.
+A text job draws with klein first, so klein and TRELLIS.2 both need room. With Clef in 8-bit on as well (~12 GB), that won't fit on 24 GB: switch Clef off or to `4bit`, or use `CHS_IMAGE_WEIGHTS=fp8`. Detail matters most: `512` is quick, `1024` (the default) is the usual choice, and `1536` is slow and the heaviest.
 
 ### REST
 
@@ -362,11 +385,78 @@ curl -H "Content-Type: application/json" -d '{"image": "data:image/png;base64,..
 | `texture_size`, `decimation_target`, `remesh` | GLB export: texture size (512–4096, default 2048), polygon target (default 500k), remesh before baking (default on) |
 | `raw_prompt` | `true` sends the prompt to klein as typed, without the object template |
 
-A job's `status` goes `queued` → `running` → `done` (or `failed` / `cancelled`), with `stage` (`image`, `prepare`, `structure`, `shape`, `texture`, `decode`, `export`) and `progress` from 0 to 1. One job runs at a time; `queue_position` says where a waiting job is. `POST /v1/mesh/jobs/{id}/cancel` stops a job at the next sampler step, and `DELETE /v1/mesh/jobs/{id}` removes a finished one with its files. The GLB's textures are WebP (`EXT_texture_webp`; set `CLEF_MESH_WEBP_TEXTURES=false` for PNG). TRELLIS.2 writes the material as opaque even though the alpha is in the texture; switch the material to blended in your 3D tool if you need the transparency.
+A job's `status` goes `queued` → `running` → `done` (or `failed` / `cancelled`), with `stage` (`image`, `prepare`, `structure`, `shape`, `texture`, `decode`, `export`) and `progress` from 0 to 1. One job runs at a time; `queue_position` says where a waiting job is. `POST /v1/mesh/jobs/{id}/cancel` stops a job at the next sampler step, and `DELETE /v1/mesh/jobs/{id}` removes a finished one with its files. The GLB's textures are WebP (`EXT_texture_webp`; set `CHS_MESH_WEBP_TEXTURES=false` for PNG). TRELLIS.2 writes the material as opaque even though the alpha is in the texture; switch the material to blended in your 3D tool if you need the transparency.
+
+## Rigging
+
+[Puppeteer](https://github.com/Seed3D/Puppeteer) (Seed3D, NeurIPS 2025, Apache 2.0) predicts a skeleton for a mesh, then skin weights for it. The service takes a **GLB** and gives back **the same GLB, rigged**: the skeleton as joint nodes, one skin, and `JOINTS_0` / `WEIGHTS_0` on every mesh. Every material, texture, image and UV set is left exactly as it was, so a TRELLIS.2 mesh keeps its WebP PBR textures. Next to it:
+
+- **`rig.json`**: the joint tree keyed to the GLB's bone names, a limb label for every joint (leg / arm / head / tail / spine, side L/R/C), and **IK chains**: one per leg, arm, head and tail, plus a spine from the root up to the head. Each chain lists its bones, the end effector, how many bones the solver should rotate, the effector's rest position as a target, and for arms and legs a pole target taken from the rest-pose bend. The same document is inside the GLB, as the `Rig` node's extras (in three.js: `scene.getObjectByName("Rig").userData.core_rig`).
+- **`rig.txt`**: Puppeteer's own text format (`joints`, `root`, `hier`, `skin`).
+
+It runs only Puppeteer's recommended setup: joint tokens with the diverse-pose checkpoint (`puppeteer_skeleton_w_diverse_pose.pth`), the first of Rig Studio's four cards. It copes with characters that aren't in a T-pose. Labels and IK chains assume **+Y up, +Z forward** (the glTF convention). A model facing another way still rigs, but its left/right and limb labels may be off.
+
+How a job runs: **prepare** (the GLB is read and welded into one geometry-only mesh for Puppeteer, `mesh\model.obj`), **skeleton**, **skinning**, **export** (the skin is written into the uploaded file). If Puppeteer's skin weights can't be lined up with the mesh, or the skinning step fails, the job still finishes with geometric weights (inverse distance to the nearest bones) and says so in `stats.skin_note`. Every job keeps its files, Puppeteer's logs included, in `data\rig\<job id>\`. A failed step leaves its script (`skeleton.sh`, `skinning.sh`) there too, which you can re-run by hand from a WSL shell in that folder.
+
+### Setup
+
+Puppeteer pins PyTorch 2.1.1 / CUDA 11.8 and needs flash-attn and pytorch3d, which don't install on native Windows, so it runs inside **WSL2 (Ubuntu)**. CORE starts each step with `wsl.exe`, as its own process that exits when it's done. Nothing is loaded between jobs and there's no worker to keep alive.
+
+```bat
+setup-rig.cmd                     &:: WSL + Ubuntu if needed, Miniconda, the "puppeteer" env, Puppeteer, checkpoints
+setup-rig.cmd -Distro Ubuntu-22.04
+```
+
+The first run takes 15–40 minutes and downloads a few GB. It installs into the same place as Rig Studio's `rigstudio setup` (`~/Puppeteer`, conda env `puppeteer`), so if you've run that, this takes a minute. Then switch on **Rigging** in the console. When it starts, it checks WSL, the conda env, Puppeteer, both checkpoints and that PyTorch there can see the GPU. If anything's missing it says what (the tab shows "checking Puppeteer in WSL…" for a few seconds first). After fixing it, press **Check again** on the tab or call `POST /v1/rig/check`. Its output is in `logs\setup-rig.log`. The GPU is shared between Windows and WSL; only the normal NVIDIA Windows driver is needed.
+
+`CHS_RIG_MOCK=true` uses a stand-in skeleton and geometric weights (no WSL or GPU), so you can try the page and the API first.
+
+### REST
+
+```bash
+# the GLB as the body (options in the query string)
+curl --data-binary @robot.glb -H "Content-Type: model/gltf-binary" "http://server:8080/v1/rig/jobs?name=robot.glb"
+# or a form upload, or JSON with base64, or rig a 3D-mesh job's model.glb directly
+curl -F file=@robot.glb http://server:8080/v1/rig/jobs
+curl -H "Content-Type: application/json" -d '{"mesh_job": "565141f60a1b"}' http://server:8080/v1/rig/jobs
+# then poll until status is done, and download
+curl http://server:8080/v1/rig/jobs/<id>
+curl -o robot_rigged.glb http://server:8080/v1/rig/jobs/<id>/rigged.glb
+curl -o robot_rig.zip http://server:8080/v1/rig/jobs/<id>/bundle.zip      # rigged.glb + rig.json + rig.txt
+# or all in one: waits, then answers with the rigged GLB (or ?format=zip for the bundle)
+curl --data-binary @robot.glb -o robot_rigged.glb http://server:8080/v1/rig/generate
+```
+
+| Field | |
+|---|---|
+| the GLB | the body, a form field `file`, or JSON `glb` (base64 or a `data:` URL). One file (`.glb`); Draco / meshopt compression and outside `.bin` files aren't supported |
+| `mesh_job` | instead of a GLB: rig that 3D-mesh job's `model.glb` (works with the mesh service off) |
+| `seed` | Puppeteer's sampling seed (default `CHS_RIG_SEED`, 0) |
+| `skinning` | `false` skips Puppeteer's skinning and uses geometric weights: faster, rougher |
+| `name` | a file name for the job (shown in the console, used for the files in `bundle.zip`) |
+
+A job's `status` goes `queued` → `running` → `done` (or `failed` / `cancelled`), with `stage` (`prepare`, `skeleton`, `skinning`, `export`) and `progress` from 0 to 1. Puppeteer doesn't report its own progress, so within a step the bar follows how long that step usually takes. A failed job's `error` has the step's `stage` and the last lines of its `log`. `stats` has `joints`, `skin_weights` (`puppeteer` or `geometric`), `skin_note`, `ik_chains` and what was kept of the look. One job runs at a time. `POST /v1/rig/jobs/{id}/cancel` stops the running Puppeteer process, and `DELETE /v1/rig/jobs/{id}` removes a finished job with its files. `/v1/rig/generate` answers with headers `X-Rig-Job`, `X-Rig-Joints`, `X-Rig-Skin-Weights` and `X-Rig-Json`.
+
+What changes in the file besides the skin: skinned meshes move under the `Rig` node with an identity transform, and their old world transform is baked into the vertices, because glTF ignores a skinned mesh node's own transform (and three.js doesn't). A mesh used by two nodes becomes two meshes, since their weights differ. Earlier skins and animations are dropped (`stats.changes` says so). Quantized positions become plain floats.
+
+## Motion pipeline and Flows
+
+Four services turn a rigged character into an animated one. Each is a package under `chs_server/` that CORE picks up on its own, with its own settings (`CHS_<SERVICE>_*`, see `.env.example`), a console tab, and the same API shape: `GET /v1/<id>/schema`, `POST /v1/<id>/jobs` (JSON) or `/jobs/form` (uploads), `GET /v1/<id>/jobs/{id}` and its files, `/generate` (wait and return the main file), and `WS /v1/<id>/ws` to submit and watch jobs. Files pass between services as `core://<service>/jobs/<id>/<file>` links.
+
+| Service | In → out | Runs |
+|---|---|---|
+| **Bone labeling** (`bonemap`) | rigged GLB → `bonemap.json` mapping SOMA's 30 joints to its bones; refuses non-humanoids | in CORE, CPU |
+| **Retarget** (`retarget`) | GLB + bone map + SOMA motion → `animated.glb`; live socket turns streamed poses into bone rotations | in CORE, CPU |
+| **Kimodo** (`kimodo`) | text → SOMA motion + key poses (`keys.json`) | worker in `.venv-kimodo` (`setup-kimodo.cmd`) |
+| **MotionBricks** (`motionbricks`) | key poses / locomotion timeline → smooth SOMA motion; live steering socket | worker in `.venv-motionbricks` (`setup-motionbricks.cmd`) |
+
+Kimodo and MotionBricks have mock workers (`CHS_KIMODO_MOCK` / `CHS_MOTIONBRICKS_MOCK`, or `CHS_MOCK`), so the whole chain runs without a GPU. Their real adapters follow NVIDIA's documentation but haven't been run yet; the lines most likely to need adjusting are marked `# VERIFY`. MotionBricks' bundled sample clips are evaluation-only, so its pose library starts with a few built-in poses.
+
+**Flows** are mini-apps that chain services through those same public APIs, listed in the console under the services. The first, **Animate character** (`/v1/flows/animate-character/...`, app at `/flows/animate-character/app`), takes a prompt, image or GLB plus motion text or key poses and runs mesh → rig → bone labeling and Kimodo → MotionBricks side by side, meeting at Retarget. A run can be resumed from a failed step. A flow whose services are off says which ones; `auto_start` switches them on for admin callers or when `CHS_FLOWS_AUTO_START=true`.
 
 ## GPU self-test
 
-`selftest.cmd` (or `.venv\Scripts\python -m clef_server.selftest track|image|all`) runs the real models outside the server. Stop CORE first, or switch the services off, so the numbers aren't shared with live traffic.
+`selftest.cmd` (or `.venv\Scripts\python -m chs_server.selftest track|image|all`) runs the real models outside the server. Stop CORE first, or switch the services off, so the numbers aren't shared with live traffic.
 
 - **track**: tracks points on a synthetic video whose motion is known exactly, so a wrong coordinate convention shows up as an error. It checks that sessions stepped together give the same answer as sessions stepped alone, and that a point added on a later frame is tracked from there. Then it measures frames per second at batch 1, 4 and 8, and the GPU memory for the weights and for each session's state.
 - **image**: draws 512×512 frames, with and without a reference image, and reports the time for prompt encoding, denoising, VAE decoding and the whole image, plus the GPU memory. It saves an example to `data\selftest_image.jpg`.
@@ -374,15 +464,15 @@ A job's `status` goes `queued` → `running` → `done` (or `failed` / `cancelle
 ## Running as a Windows service
 
 ```bat
-service.cmd -Install      &:: asks for admin, downloads WinSW into tools\winsw, registers and starts "ClefServer"
+service.cmd -Install      &:: asks for admin, downloads WinSW into tools\winsw, registers and starts "CoreHomeServer"
 service.cmd -Status       &:: service state + what /health says
-service.cmd -Logs         &:: tail of logs\ClefServer.err.log (the server log)
+service.cmd -Logs         &:: tail of logs\CoreHomeServer.err.log (the server log)
 service.cmd -Logs -Follow &:: ...and keep printing new lines live until Ctrl+C
 service.cmd -Restart | -Stop | -Start
 service.cmd -Uninstall
 ```
 
-The service starts automatically (delayed start, so the desktop and Amaran Desktop come up first) and restarts itself 10 s, 30 s and then 2 min after a crash. It runs `.venv\Scripts\python.exe -m clef_server` in this folder, with the same `.env`. Its logs roll over at 10 MB, keeping 8 files, in `logs\`. It runs as LocalSystem, which can use the GPU and reach Amaran Desktop on 127.0.0.1. To run it under your own account instead, use `service.cmd -Install -Account` (WinSW asks for the password). It also shows in `services.msc` as **ClefServer**, and the console's footer says whether it's running as a service. Run `scripts\open-firewall.ps1` once for LAN access.
+The service starts automatically (delayed start, so the desktop and Amaran Desktop come up first) and restarts itself 10 s, 30 s and then 2 min after a crash. It runs `.venv\Scripts\python.exe -m chs_server` in this folder, with the same `.env`. Its logs roll over at 10 MB, keeping 8 files, in `logs\`. It runs as LocalSystem, which can use the GPU and reach Amaran Desktop on 127.0.0.1. To run it under your own account instead, use `service.cmd -Install -Account` (WinSW asks for the password). It also shows in `services.msc` as **CoreHomeServer** (installs from before the rename were called **ClefServer**; `service.cmd -Install` replaces that one), and the console's footer says whether it's running as a service. Run `scripts\open-firewall.ps1` once for LAN access.
 
 ### Deploying updates
 
@@ -395,36 +485,38 @@ update.cmd -Pull      &:: git pull --ff-only first (once this folder is a git ch
 
 ## Configuration
 
-All settings live in `.env` (see `.env.example`) or as `CLEF_*` environment variables. `start.cmd -Port 9000 -Quantization 4bit -Mock` overrides them for one run.
+All settings live in `.env` (see `.env.example`) or as `CHS_*` environment variables (CHS = Core Home Server). Settings that only configure the Clef decision service are `CHS_CLEF_*`. `start.cmd -Port 9000 -Quantization 4bit -Mock` overrides them for one run.
+
+**Renamed settings.** CORE began as a single Clef server, so settings used to be called `CLEF_*` (and the package `clef_server`). The old names still work: at startup CORE copies each `CLEF_*` value to its new name when the new one isn't set, and logs a warning listing them. `update.cmd` and `setup.cmd` rename them in `.env` for you; to do it by hand run `.venv\Scripts\python -m chs_server.migrate_env` (it keeps the original as `.env.clef-backup`; `--check` only lists). Most names just swap the prefix (`CLEF_PORT` → `CHS_PORT`); the Clef model's own settings gain `CLEF_` after it (`CLEF_QUANTIZATION` → `CHS_CLEF_QUANTIZATION`, `CLEF_MODEL_ENABLED` → `CHS_CLEF_ENABLED`). The full list is in `chs_server/envnames.py`.
 
 | Variable | Default | |
 |---|---|---|
-| `CLEF_PORT` / `CLEF_HOST` | `8080` / `0.0.0.0` | |
-| `CLEF_API_KEY` | empty (off) | Accepted as an `X-API-Key` header, `Authorization: Bearer`, or `?api_key=` (WebSocket) |
-| `CLEF_ADMIN_KEY` | empty (this PC only) | Service switches, logs, raw commands, HA exposure. `X-Admin-Key` header or `?admin_key=` |
-| `CLEF_MODEL_DIR` | `.\models\clef-flash` | Local model copy; downloaded only if missing |
-| `CLEF_MODEL_PATH` | empty | Use some other existing model folder as-is (never downloaded) |
-| `CLEF_QUANTIZATION` | `8bit` | `none` / `8bit` / `4bit` |
-| `CLEF_MAX_LENGTH` | `16384` | Token cap per request |
-| `CLEF_MAX_BATCH_SIZE` / `CLEF_MAX_BATCH_TOKENS` | `16` / `16384` | Per forward pass (padded tokens) |
-| `CLEF_BATCH_WINDOW_MS` | `0` | Wait this long to collect a bigger batch. `0` runs whatever is already queued. |
-| `CLEF_ALLOW_IMAGE_URLS` | `true` | Lets the server fetch `http(s)` image URLs |
-| `CLEF_AMARAN_ENABLED` | `true` | Connect to Amaran Desktop and serve `/v1/lights` |
-| `CLEF_AMARAN_API_KEY` | empty | Your amaran OpenAPI key from tools.sidus.link |
-| `CLEF_AMARAN_URL` | `ws://127.0.0.1:33782/ws,ws://127.0.0.1:12345` | Amaran Desktop's WebSocket; a comma list is tried in order |
-| `CLEF_AMARAN_PROTOCOL` | `auto` | `auto`, `2`, `1` or `0` |
-| `CLEF_HA_ENABLED` | `true` | Default on/off for the Home Assistant service |
-| `CLEF_HA_URL` / `CLEF_HA_TOKEN` | empty | e.g. `http://homeassistant.local:8123`, and a long-lived access token |
-| `CLEF_HA_VERIFY_SSL` | `true` | `false` for an `https://` instance with a self-signed certificate |
-| `CLEF_HA_CONFIRM_S` | `1.5` | How long a command waits for HA to report the new state |
-| `CLEF_HA_TIMEOUT_S` / `CLEF_HA_RECONNECT_S` | `10` / `5` | |
-| `CLEF_DATA_DIR` | `.\data` | Service switches (`services.json`) and, by default, the content store |
-| `CLEF_MODEL_ENABLED` / `CLEF_STORE_ENABLED` | `true` | Default on/off for the Clef and store services (the console's switches win once used) |
-| `CLEF_STORE_DIR` | `<data>\store` | Store database (`store.db`) and files (`blobs\`) |
-| `CLEF_STORE_EMBEDDER` | `auto` | `gemma`, `mock`, `none`; `auto` = `mock` when `CLEF_MOCK=true`, else `gemma` |
-| `CLEF_STORE_EMBED_MODEL` / `_DEVICE` / `_DIM` | `google/embeddinggemma-2` / `cuda:0` / `768` | Model id or local folder; GPU; 768, 512, 256 or 128 |
-| `CLEF_STORE_EMBED_MODALITIES` | `text,image,audio,video` | Which encoders to load |
-| `CLEF_STORE_FRAME_INTERVAL_S` / `CLEF_STORE_MAX_FRAMES` | `5` / `120` | Video stills extracted as `video_frame` records |
+| `CHS_PORT` / `CHS_HOST` | `8080` / `0.0.0.0` | |
+| `CHS_API_KEY` | empty (off) | Accepted as an `X-API-Key` header, `Authorization: Bearer`, or `?api_key=` (WebSocket) |
+| `CHS_ADMIN_KEY` | empty (this PC only) | Service switches, logs, raw commands, HA exposure. `X-Admin-Key` header or `?admin_key=` |
+| `CHS_CLEF_MODEL_DIR` | `.\models\clef-flash` | Local model copy; downloaded only if missing |
+| `CHS_CLEF_MODEL_PATH` | empty | Use some other existing model folder as-is (never downloaded) |
+| `CHS_CLEF_QUANTIZATION` | `8bit` | `none` / `8bit` / `4bit` |
+| `CHS_CLEF_MAX_LENGTH` | `16384` | Token cap per request |
+| `CHS_CLEF_MAX_BATCH_SIZE` / `CHS_CLEF_MAX_BATCH_TOKENS` | `16` / `16384` | Per forward pass (padded tokens) |
+| `CHS_CLEF_BATCH_WINDOW_MS` | `0` | Wait this long to collect a bigger batch. `0` runs whatever is already queued. |
+| `CHS_ALLOW_IMAGE_URLS` | `true` | Lets the server fetch `http(s)` image URLs |
+| `CHS_AMARAN_ENABLED` | `true` | Connect to Amaran Desktop and serve `/v1/lights` |
+| `CHS_AMARAN_API_KEY` | empty | Your amaran OpenAPI key from tools.sidus.link |
+| `CHS_AMARAN_URL` | `ws://127.0.0.1:33782/ws,ws://127.0.0.1:12345` | Amaran Desktop's WebSocket; a comma list is tried in order |
+| `CHS_AMARAN_PROTOCOL` | `auto` | `auto`, `2`, `1` or `0` |
+| `CHS_HA_ENABLED` | `true` | Default on/off for the Home Assistant service |
+| `CHS_HA_URL` / `CHS_HA_TOKEN` | empty | e.g. `http://homeassistant.local:8123`, and a long-lived access token |
+| `CHS_HA_VERIFY_SSL` | `true` | `false` for an `https://` instance with a self-signed certificate |
+| `CHS_HA_CONFIRM_S` | `1.5` | How long a command waits for HA to report the new state |
+| `CHS_HA_TIMEOUT_S` / `CHS_HA_RECONNECT_S` | `10` / `5` | |
+| `CHS_DATA_DIR` | `.\data` | Service switches (`services.json`) and, by default, the content store |
+| `CHS_CLEF_ENABLED` / `CHS_STORE_ENABLED` | `true` | Default on/off for the Clef and store services (the console's switches win once used) |
+| `CHS_STORE_DIR` | `<data>\store` | Store database (`store.db`) and files (`blobs\`) |
+| `CHS_STORE_EMBEDDER` | `auto` | `gemma`, `mock`, `none`; `auto` = `mock` when `CHS_MOCK=true`, else `gemma` |
+| `CHS_STORE_EMBED_MODEL` / `_DEVICE` / `_DIM` | `google/embeddinggemma-2` / `cuda:0` / `768` | Model id or local folder; GPU; 768, 512, 256 or 128 |
+| `CHS_STORE_EMBED_MODALITIES` | `text,image,audio,video` | Which encoders to load |
+| `CHS_STORE_FRAME_INTERVAL_S` / `CHS_STORE_MAX_FRAMES` | `5` / `120` | Video stills extracted as `video_frame` records |
 
 ## API
 
@@ -482,19 +574,19 @@ Each message is a JSON object with a `type` and an optional `id`, which is echoe
 | `decide {context?, questions?, images?, settings?}` | Replies `decision`. Anything omitted comes from the session. |
 | `session.get`, `ping {ts?}` | Reply `session` / `pong` |
 
-The server sends `ready` on connect. If the model is still loading, it sends `status` once it's ready (or failed). Multiple `decide` events can run at once, up to `CLEF_WS_MAX_INFLIGHT`.
+The server sends `ready` on connect. If the model is still loading, it sends `status` once it's ready (or failed). Multiple `decide` events can run at once, up to `CHS_CLEF_WS_MAX_INFLIGHT`.
 
 See `examples/client.py` for REST, batch and WebSocket usage.
 
 ## Amaran lights
 
-ClefServer can drive Aputure amaran lights through the **Amaran Desktop** app, which owns the Bluetooth link to the lights and exposes a WebSocket on the same PC. ClefServer keeps one connection open (reconnecting on its own if the app restarts), tracks every light's state, and serves it to the LAN.
+CORE can drive Aputure amaran lights through the **Amaran Desktop** app, which owns the Bluetooth link to the lights and exposes a WebSocket on the same PC. CORE keeps one connection open (reconnecting on its own if the app restarts), tracks every light's state, and serves it to the LAN.
 
 1. Install and open Amaran Desktop, and pair your lights in it.
-2. Put your OpenAPI key in `.env` as `CLEF_AMARAN_API_KEY=...`.
-3. Start ClefServer and open `http://<server>:8080/lights`.
+2. Put your OpenAPI key in `.env` as `CHS_AMARAN_API_KEY=...`.
+3. Start CORE and open `http://<server>:8080/lights`.
 
-`/health` → `amaran` and `GET /v1/lights/status` show the connection, the protocol version it negotiated, and the last error. Set `CLEF_LOG_LEVEL=debug` to log every message to and from the app.
+`/health` → `amaran` and `GET /v1/lights/status` show the connection, the protocol version it negotiated, and the last error. Set `CHS_LOG_LEVEL=debug` to log every message to and from the app.
 
 ### Targets
 
@@ -537,7 +629,7 @@ Errors use the usual shape. The codes are `amaran_unavailable` (503, app not run
 
 ### Protocol notes
 
-Amaran Desktop has two wire formats, and ClefServer speaks both. Current builds use **v2** on `ws://127.0.0.1:33782/ws` (request/response/event messages with an AES-GCM `token`). Older builds use **v1** on `ws://127.0.0.1:12345`, with the OpenAPI key as `client_id`. With `CLEF_AMARAN_PROTOCOL=auto`, ClefServer asks the app which versions it supports and falls back to v1 if it gets no answer. The v2 token is encrypted with your API key when the key is base64 of 32 bytes, as tools.sidus.link issues them.
+Amaran Desktop has two wire formats, and CORE speaks both. Current builds use **v2** on `ws://127.0.0.1:33782/ws` (request/response/event messages with an AES-GCM `token`). Older builds use **v1** on `ws://127.0.0.1:12345`, with the OpenAPI key as `client_id`. With `CHS_AMARAN_PROTOCOL=auto`, CORE asks the app which versions it supports and falls back to v1 if it gets no answer. The v2 token is encrypted with your API key when the key is base64 of 32 bytes, as tools.sidus.link issues them.
 
 ### Testing without the app
 
@@ -551,16 +643,16 @@ Amaran Desktop has two wire formats, and ClefServer speaks both. Current builds 
 
 ## Home Assistant
 
-ClefServer can act as a bridge between a Home Assistant instance and your experiments. It keeps one connection open to HA's WebSocket API, reconnecting on its own when HA restarts. It loads every `light.*` and `switch.*` entity and follows HA's state changes, so it also sees changes made from wall switches or the HA app. Experiments only reach the entities you expose.
+CORE can act as a bridge between a Home Assistant instance and your experiments. It keeps one connection open to HA's WebSocket API, reconnecting on its own when HA restarts. It loads every `light.*` and `switch.*` entity and follows HA's state changes, so it also sees changes made from wall switches or the HA app. Experiments only reach the entities you expose.
 
 1. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** and create a token.
-2. In `.env`, set `CLEF_HA_URL=http://homeassistant.local:8123` (use your instance's address) and `CLEF_HA_TOKEN=<token>`.
-3. Restart ClefServer, or restart the Home Assistant service from the console, then open the console's **Home Assistant** tab.
+2. In `.env`, set `CHS_HA_URL=http://homeassistant.local:8123` (use your instance's address) and `CHS_HA_TOKEN=<token>`.
+3. Restart CORE, or restart the Home Assistant service from the console, then open the console's **Home Assistant** tab.
 4. Choose an exposure for each light or switch: **Hidden**, **Read** or **Control**. You can also give it an alias such as `desk`.
 
 Everything starts out **hidden**, including entities added to HA later. Exposure and aliases are saved in `data\homeassistant.json`. The tab is an admin page: it shows and controls every entity whatever its exposure, so from another machine it needs the admin key.
 
-If HA rejects the token, ClefServer stops trying so that HA doesn't ban the server's address after repeated failed logins. Fix the token and restart the service. For an `https://` instance with a self-signed certificate, set `CLEF_HA_VERIFY_SSL=false`.
+If HA rejects the token, CORE stops trying so that HA doesn't ban the server's address after repeated failed logins. Fix the token and restart the service. For an `https://` instance with a self-signed certificate, set `CHS_HA_VERIFY_SSL=false`.
 
 ### Exposure
 
@@ -599,7 +691,7 @@ A **target** is an `entity_id` (`light.desk_lamp`), its alias (`desk`), or a com
 
 `brightness` is a percentage, and setting it turns the light on. `0` means off. `transition` is a fade in seconds. A light that can't fade ignores it and the result lists it under `ignored`. Sending `brightness` to a switch or an on/off-only light returns 400.
 
-The response lists the targets in `entities` with their state, and a `results` entry per target with the HA service called and `confirmed`. `confirmed` is true once HA reports the new state, which ClefServer waits up to `CLEF_HA_CONFIRM_S` for. A command to a list that fails for some targets returns the rest along with an `errors` list.
+The response lists the targets in `entities` with their state, and a `results` entry per target with the HA service called and `confirmed`. `confirmed` is true once HA reports the new state, which CORE waits up to `CHS_HA_CONFIRM_S` for. A command to a list that fails for some targets returns the rest along with an `errors` list.
 
 Each entity looks like this:
 
@@ -633,69 +725,75 @@ Errors use the usual shape. The codes are:
 .venv\Scripts\python -m tests.fake_ha     &:: fake HA on :8123, token "test-token" (a desk lamp, a porch light, a fan plug, ...)
 ```
 
-Then set `CLEF_HA_URL=http://127.0.0.1:8123` and `CLEF_HA_TOKEN=test-token`.
+Then set `CHS_HA_URL=http://127.0.0.1:8123` and `CHS_HA_TOKEN=test-token`.
 
 ## Layout
 
 ```
-clef_server/
-  __main__.py        python -m clef_server (uvicorn, single worker = one model copy)
-  main.py            FastAPI app; builds the service manager and mounts every router
+package.json         npm run setup / setup:mock / setup:preview / desktop / test
+scripts/onboard/     the guided setup: index.js (installs, serves the walkthrough, opens the desktop app),
+                     envfile.js (edits .env in place), public/index.html (the walkthrough page)
+scripts/             PowerShell installers and tools: setup, setup-mesh, setup-rig (+ -wsl.sh), setup-kimodo,
+                     setup-motionbricks, start, download, service, update, open-firewall, constraints-*.txt
+*.cmd                double-click launchers for the scripts above (setup, start, download, service, update,
+                     selftest, desktop, setup-mesh, setup-rig, setup-kimodo, setup-motionbricks)
+desktop/             the Electron desktop app (see desktop/README.md)
+chs_server/          the Python package (python -m chs_server; one worker, so one model copy)
+  main.py            FastAPI app: builds the service manager, mounts every router, loads extension packages and flows
   services.py        Service base class + ServiceManager (switches, persistence, health)
   services_builtin.py  Clef, Amaran lights and Home Assistant wrapped as services
-  api_services.py    /v1/services, /v1/system/logs       logbuffer.py  in-memory log tail for the UI
-  engine.py          ClefEngine (GPU thread + dynamic batcher), MockEngine, StoppedEngine
-  api_rest.py / api_ws.py   Clef REST + WebSocket       service.py  shared decide pipeline
-  answers.py schemas.py media.py config.py auth.py errors.py model_store.py download.py
-  amaran.py / api_lights.py   Amaran Desktop client + /v1/lights
-  homeassistant.py / api_ha.py  Home Assistant client + exposure list + /v1/ha
-  store/             content store: db.py (SQLite schema), core.py (ingest, revisions, diff, search),
-                     embed.py (EmbeddingGemma 2 + mock + worker), media.py (blobs, ffmpeg),
-                     api.py (REST + /v1/store/ws), service.py
-  track/             point tracking: engine.py (sessions, slots, cross-session batching, TAPNext++ + mock),
-                     api.py (/v1/track/ws + status), service.py
-  imagegen/          image generation: engine.py (sessions, latest-wins render loop, prompt cache, klein + mock),
-                     api.py (/v1/image/ws + /v1/image/generate), service.py
-  mesh/              3D meshes: engine.py (job queue, history, klein for prompts, worker process supervision),
-                     worker.py (runs in .venv-mesh: TRELLIS.2 or a mock, over HTTP on 127.0.0.1), api.py, service.py
-  vendor/tapnext/    TAPNext model code from google-deepmind/tapnet (Apache 2.0)
-  gpu.py             memory reporting and rolling timings shared by the GPU services
-  selftest.py        GPU self-test and benchmark for tracking and image generation
-  static/            index.html (console), clef.html, lights.html, ha.html, store.html, track.html, image.html, mesh.html
-                     vendor/three/ (three.js r170 for the mesh viewer, MIT; served locally so it works offline)
-tests/               fake Amaran Desktop + fake Home Assistant, their tests, store + service-manager tests,
-                     tracking + image generation (mock engines), 3D meshes (a real worker process in mock mode)
-scripts/             setup / setup-mesh / start / download / service / update / open-firewall (PowerShell)
-setup.cmd setup-mesh.cmd start.cmd download.cmd service.cmd update.cmd selftest.cmd   double-click launchers
-extern/              TRELLIS.2 checkout and extension sources (made by setup-mesh.cmd)     .venv-mesh/  its environment
-data/                services.json, homeassistant.json, store (created at runtime)     logs/  tools/  (service only)
+  jobs.py            the shared job API (REST + WebSocket, core:// inputs) used by the job-based services
+  workerkit.py, workerproc.py   helpers for services that run a worker in their own environment
+  engine.py, api_rest.py, api_ws.py, service.py   Clef decisions
+  amaran.py, api_lights.py      Amaran Desktop client + /v1/lights
+  homeassistant.py, api_ha.py   Home Assistant client + exposure list + /v1/ha
+  api_services.py, logbuffer.py, lifecycle.py   /v1/services, logs, graceful shutdown
+  config.py, envnames.py, migrate_env.py   settings, and the CLEF_* to CHS_* renames
+  auth.py, errors.py, schemas.py, answers.py, media.py, gpu.py, model_store.py, download.py, selftest.py
+  store/             content store (SQLite, EmbeddingGemma 2 embeddings)
+  track/             point tracking (TAPNext++; model code in vendor/tapnext)
+  imagegen/          image generation (FLUX.2 klein)
+  mesh/              3D meshes (TRELLIS.2 worker in .venv-mesh)
+  rig/               rigging (Puppeteer in WSL2)
+  bonemap/, retarget/, motion/   bone labeling, retargeting, shared motion formats
+  kimodo/, motionbricks/   text-to-motion and key-pose motion workers (.venv-kimodo, .venv-motionbricks)
+  flows/             Flows: services chained through their public APIs (animate-character)
+  static/            the console (index.html) and one page per service; vendor/three/ is three.js, served locally
+tests/               fakes (Amaran Desktop, Home Assistant, Puppeteer, Kimodo, workers) and the test suite (mock mode, no GPU)
+ci/                  GitHub Actions workflow for the tests
+examples/            client.py
+extern/, models/, data/, logs/, tools/, .venv*/   made on each PC (setup scripts, downloads, runtime data); not in git
 ```
 
 ## Troubleshooting
 
-- **Home Assistant tab says "token rejected"**: the token is wrong or was revoked. Create a new long-lived access token in HA, put it in `CLEF_HA_TOKEN`, and restart the service. ClefServer doesn't retry a rejected token, because HA bans addresses after repeated failed logins.
-- **A device is missing from the Home Assistant tab**: only `light.*` and `switch.*` entities are loaded. If you added the device to HA after ClefServer connected, it should appear on its own; otherwise press **Refresh**.
-- **Console says a switch or log needs admin rights**: you're on another machine. Enter `CLEF_ADMIN_KEY` in the console's **Admin key** box, or use the console on the server PC itself.
+- **`npm run setup` says "forbidden" in the browser, or the page is blank**: open the exact link the terminal prints; it contains a one-time token. If port 8099 is taken, add `-- --port 8100`.
+- **`npm run setup` stops during the install**: the message above the stop names the cause (usually a missing Python, or no network). Fix it and run `npm run setup` again; finished steps are skipped. `npm run setup -- --reinstall` forces the installer.
+- **An add-on install in the walkthrough fails or sits waiting**: it runs without a console, so it can't ask questions (`setup-rig.cmd` may ask for a Linux username). Run the same `.cmd` in a terminal instead.
+- **The desktop app doesn't open after "Open CORE"**: run `desktop.cmd` from the CORE folder to see its messages. The first launch installs the app's packages and needs Node.js 20+.
+- **Home Assistant tab says "token rejected"**: the token is wrong or was revoked. Create a new long-lived access token in HA, put it in `CHS_HA_TOKEN`, and restart the service. CORE doesn't retry a rejected token, because HA bans addresses after repeated failed logins.
+- **A device is missing from the Home Assistant tab**: only `light.*` and `switch.*` entities are loaded. If you added the device to HA after CORE connected, it should appear on its own; otherwise press **Refresh**.
+- **Console says a switch or log needs admin rights**: you're on another machine. Enter `CHS_ADMIN_KEY` in the console's **Admin key** box, or use the console on the server PC itself.
 
-- **Lights page says "Can't reach Amaran Desktop"**: the app isn't running, or it listens somewhere else. Check its port and set `CLEF_AMARAN_URL`.
-- **Connected, but "refused the device list"**: the app rejected the request. Check `CLEF_AMARAN_API_KEY`. Try `CLEF_AMARAN_PROTOCOL=1` or `2` to pin a protocol version.
+- **Lights page says "Can't reach Amaran Desktop"**: the app isn't running, or it listens somewhere else. Check its port and set `CHS_AMARAN_URL`.
+- **Connected, but "refused the device list"**: the app rejected the request. Check `CHS_AMARAN_API_KEY`. Try `CHS_AMARAN_PROTOCOL=1` or `2` to pin a protocol version.
 
 - **`CUDA is not available`**: torch was installed without CUDA. Delete `.venv` and rerun `setup.cmd`, or try `setup.cmd -Cuda cu126` / `-Cuda cu130` to match your driver.
 - **The model stays in `loading` for a long time**: only the very first start downloads (~19 GB, into `models\clef-flash`). After that, startup loads from disk with no network check.
 - **`state: error` in `/health`**: the `error` field holds the exception, and the console has the full traceback.
 - **`... requires the Torchvision library`**: run `.venv\Scripts\python.exe -m pip install "torchvision==0.26.*" --index-url https://download.pytorch.org/whl/cu128`. Use the same `cu1xx` you set up with; torchvision 0.26 pairs with torch 2.11.
-- **bitsandbytes errors**: use `CLEF_QUANTIZATION=none` to rule it out (with short contexts), or upgrade with `pip install -U bitsandbytes`.
+- **bitsandbytes errors**: use `CHS_CLEF_QUANTIZATION=none` to rule it out (with short contexts), or upgrade with `pip install -U bitsandbytes`.
 - **Store tab says "embedder failed: sentence-transformers is not installed"**: run `.venv\Scripts\python -m pip install -e ".[store]"`, then restart the store service from the console.
-- **Store embedder can't download `google/embeddinggemma-2`**: if Hugging Face asks you to accept the model's terms, accept them on the model page, run `.venv\Scripts\huggingface-cli login`, and restart the store. Or point `CLEF_STORE_EMBED_MODEL` at a local copy of the model.
+- **Store embedder can't download `google/embeddinggemma-2`**: if Hugging Face asks you to accept the model's terms, accept them on the model page, run `.venv\Scripts\huggingface-cli login`, and restart the store. Or point `CHS_STORE_EMBED_MODEL` at a local copy of the model.
 - **Point tracking or image generation says `No module named 'einops'` / `diffusers ... is missing`**: run `setup.cmd` again (it keeps your `.venv` and adds the new packages), then switch the service off and on.
 - **The image page stays empty, or each image takes seconds instead of a fraction of one**: the GPU is full and Windows is spilling into system RAM. The log warns "rendering is slow", and the page says so after 6 s. Free memory as described in the next item.
-- **A service says "needs about N GB of GPU memory, but only M GB … is free"**: the memory check stopped it from loading next to the other GPU services. Switch one of them off, or shrink one (`CLEF_QUANTIZATION=4bit`, `CLEF_IMAGE_WEIGHTS=fp8`), then switch this one on again.
-- **Image generation fails with CUDA out of memory**: the GPU is shared. Set `CLEF_QUANTIZATION=4bit` for Clef or switch it off, set `CLEF_IMAGE_WEIGHTS=fp8`, or set `CLEF_IMAGE_TEXT_ENCODER=offload`.
-- **3D meshes says "No TRELLIS.2 environment at …\.venv-mesh"**: run `setup-mesh.cmd`, or point `CLEF_MESH_PYTHON` at a Python that has TRELLIS.2 installed.
+- **A service says "needs about N GB of GPU memory, but only M GB … is free"**: the memory check stopped it from loading next to the other GPU services. Switch one of them off, or shrink one (`CHS_CLEF_QUANTIZATION=4bit`, `CHS_IMAGE_WEIGHTS=fp8`), then switch this one on again.
+- **Image generation fails with CUDA out of memory**: the GPU is shared. Set `CHS_CLEF_QUANTIZATION=4bit` for Clef or switch it off, set `CHS_IMAGE_WEIGHTS=fp8`, or set `CHS_IMAGE_TEXT_ENCODER=offload`.
+- **3D meshes says "No TRELLIS.2 environment at …\.venv-mesh"**: run `setup-mesh.cmd`, or point `CHS_MESH_PYTHON` at a Python that has TRELLIS.2 installed.
 - **3D meshes says "TRELLIS.2 isn't fully installed in .venv-mesh: missing cumesh, …"**: those extensions didn't build. Run `setup-mesh.cmd` again; the compiler errors are at the end of `logs\setup-mesh.log`. Or install prebuilt wheels with `-WheelDir`.
-- **3D meshes stays on "loading TRELLIS.2: …" for a long time**: the summary names the step it's on, and the worker logs a line every 30 s while it loads (including how much of the first ~16 GB download is on disk). It gives up after `CLEF_MESH_LOAD_TIMEOUT_S` (an hour) and says which step it was stuck on.
-- **3D meshes says "Hugging Face refused a download"**: accept the terms on the DINOv3 and RMBG-2.0 model pages while logged in, and put a token in `CLEF_MESH_HF_TOKEN`. Then restart CORE (it reads `.env` only when it starts).
-- **A mesh job fails with "wants about N GB of free GPU memory"**: another service holds the GPU. Switch Clef off or to `4bit`, or lower `CLEF_MESH_MIN_FREE_GB` if you've seen the job fit. The worker's own log lines are in the 3D meshes **Logs** tab.
+- **3D meshes stays on "loading TRELLIS.2: …" for a long time**: the summary names the step it's on, and the worker logs a line every 30 s while it loads (including how much of the first ~16 GB download is on disk). It gives up after `CHS_MESH_LOAD_TIMEOUT_S` (an hour) and says which step it was stuck on.
+- **3D meshes says "Hugging Face refused a download"**: accept the terms on the DINOv3 and RMBG-2.0 model pages while logged in, and put a token in `CHS_MESH_HF_TOKEN`. Then restart CORE (it reads `.env` only when it starts).
+- **A mesh job fails with "wants about N GB of free GPU memory"**: another service holds the GPU. Switch Clef off or to `4bit`, or lower `CHS_MESH_MIN_FREE_GB` if you've seen the job fit. The worker's own log lines are in the 3D meshes **Logs** tab.
 - **A mesh has holes, spikes or a missing side**: look at the job's `prepared.png`. A cluttered background, a cropped object or a top-down view gives TRELLIS.2 little to work with. Try a plain background, the whole object in frame, a three-quarter view, or another seed.
 - **The camera doesn't work in the tracking or image page from another PC**: browsers only allow the camera on `https://` or `localhost`. Use the console on the server PC (or the desktop app), or use a video file.
 - **The service installed but the console doesn't load**: run `service.cmd -Logs`. The most common causes are the port already being in use by a `start.cmd` window, or a broken `.env` value.

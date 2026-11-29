@@ -1,9 +1,9 @@
-"""Minimal ClefServer client: REST, batch, and a WebSocket session.
+"""Minimal CORE client: REST, batch, and a WebSocket session.
 
     python examples/client.py                       # localhost:8080
     python examples/client.py http://192.168.1.50:8080 --api-key secret
 
-Uses httpx and websockets, both installed with ClefServer.
+Uses httpx and websockets, both installed with CORE.
 """
 
 from __future__ import annotations

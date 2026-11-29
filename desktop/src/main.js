@@ -3,7 +3,7 @@
 //
 //   * If a CORE server already answers on the configured port (start.cmd, the Windows service, or
 //     another copy of this app), the window attaches to it and leaves it running on quit.
-//   * Otherwise the app starts `python -m clef_server` from the CORE folder's .venv, and stops it
+//   * Otherwise the app starts `python -m chs_server` from the CORE folder's .venv, and stops it
 //     gracefully (POST /v1/system/shutdown) when the app quits.
 //   * It can also connect to a CORE server elsewhere on the LAN, e.g. a Mac viewing the GPU PC.
 
@@ -152,7 +152,7 @@ async function boot() {
     return openConsole();
   }
   if (existing.kind === "other") {
-    return fail(`Port ${cfg.port} is in use`, `Another program answers at ${cfg.url}. Close it, or set CLEF_PORT in ${path.join(dir, ".env")} to a free port.`,
+    return fail(`Port ${cfg.port} is in use`, `Another program answers at ${cfg.url}. Close it, or set CHS_PORT in ${path.join(dir, ".env")} to a free port.`,
       { actions: ["retry", "folder"] });
   }
 
@@ -215,7 +215,7 @@ ipcMain.handle("core:choose-folder", async (e) => {
   const res = await dialog.showOpenDialog(win, { title: "Choose the CORE folder", properties: ["openDirectory"] });
   if (res.canceled || !res.filePaths[0]) return { ok: false };
   const dir = res.filePaths[0];
-  if (!server.isServerDir(dir)) return { ok: false, error: "That folder doesn't contain the CORE server (the clef_server folder)." };
+  if (!server.isServerDir(dir)) return { ok: false, error: "That folder doesn't contain the CORE server (the chs_server folder)." };
   prefs = { ...prefs, serverDir: dir, remoteUrl: null };
   savePrefs(prefs);
   boot();
