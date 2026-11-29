@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORE setup</title>
+<style>
+  :root { --bg:#f6f6f3; --card:#fff; --ink:#1d1d1b; --mute:#6b6b66; --line:#e2e1db; --accent:#2f5d50; --ok:#2e7d4f; --warn:#b26a00; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161715; --card:#1f201e; --ink:#ecebe6; --mute:#9a9a92; --line:#33342f; --accent:#7fb7a4; --ok:#6cc08b; --warn:#e0a34a; --bad:#f0857d; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, "Segoe UI", sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 22px; margin: 0 0 2px; } .sub { color: var(--mute); margin: 0 0 22px; }
+  .steps { display:flex; gap:6px; margin-bottom:18px; flex-wrap:wrap; }
+  .steps button { flex:1; min-width:110px; padding:8px 10px; border:1px solid var(--line); background:var(--card); color:var(--mute); border-radius:8px; cursor:pointer; font:inherit; text-align:left; }
+  .steps button.on { color:var(--ink); border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+  .steps button.done::after { content:" ✓"; color:var(--ok); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:14px; }
+  .card h2 { font-size:17px; margin:0 0 4px; } .card p { margin:4px 0 12px; color:var(--mute); }
+  .row { display:flex; align-items:center; gap:12px; padding:9px 0; border-top:1px solid var(--line); }
+  .row:first-of-type { border-top:0; } .row .grow { flex:1; min-width:0; } .row small { color:var(--mute); display:block; overflow-wrap:anywhere; }
+  .dot { width:10px; height:10px; border-radius:50%; flex:none; background:var(--mute); } .dot.ok { background:var(--ok); } .dot.warn { background:var(--warn); } .dot.bad { background:var(--bad); }
+  label.f { display:block; margin:10px 0 0; font-weight:600; } label.f span { font-weight:400; color:var(--mute); }
+  input[type=text], input[type=password], input[type=number], select { width:100%; padding:8px 10px; margin-top:4px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); font:inherit; }
+  .inline { display:flex; gap:8px; } .inline input { flex:1; }
+  button.b { padding:8px 14px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; font:inherit; cursor:pointer; }
+  @media (prefers-color-scheme: dark) { button.b { color:#10201a; } }
+  button.b.ghost { background:transparent; color:var(--accent); } button.b:disabled { opacity:.5; cursor:default; }
+  .nav { display:flex; justify-content:space-between; margin-top:6px; }
+  pre.log { background:#0f100e; color:#d8d8d0; padding:12px; border-radius:8px; max-height:260px; overflow:auto; font:12px/1.45 ui-monospace, Consolas, monospace; white-space:pre-wrap; margin:12px 0 0; }
+  .tag { font-size:12px; padding:2px 8px; border-radius:99px; border:1px solid var(--line); color:var(--mute); }
+  .tag.ok { color:var(--ok); border-color:var(--ok); }
+  .note { font-size:13px; color:var(--mute); margin-top:8px; } .err { color:var(--bad); }
+  .banner { background:var(--card); border:1px dashed var(--warn); color:var(--warn); border-radius:8px; padding:8px 12px; margin-bottom:14px; font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CORE setup</h1>
+  <p class="sub">The install is done. A few choices, a test start, and CORE opens.</p>
+  <div id="banner"></div>
+  <div class="steps" id="steps"></div>
+  <div id="view"></div>
+  <pre class="log" id="log" hidden></pre>
+</div>
+<script>
+const TOKEN = '__TOKEN__';
+const STEPS = ['Check', 'Settings', 'Services', 'Test', 'Open CORE'];
+const ADDONS = {
+  mesh:         { key:'CHS_MESH_ENABLED',         name:'3D meshes',       blurb:'Image or prompt to a textured GLB (TRELLIS.2). Needs Python 3.10, CUDA 12.8 and Visual Studio Build Tools; about 20 GB.' },
+  rig:          { key:'CHS_RIG_ENABLED',          name:'Rigging',         blurb:'Adds a skeleton and skin weights to a GLB (Puppeteer). Installs into WSL2 and may ask for admin rights and a restart.' },
+  kimodo:       { key:'CHS_KIMODO_ENABLED',       name:'Kimodo',          blurb:'Text to motion. Runs in its own environment.' },
+  motionbricks: { key:'CHS_MOTIONBRICKS_ENABLED', name:'MotionBricks',    blurb:'Key poses to smooth motion. Needs Git LFS and uv.' },
+};
+const BUILTIN = [
+  ['CHS_CLEF_ENABLED','Clef decisions','Cloudflare’s decision model. Downloads about 19 GB the first time (or use the button below).'],
+  ['CHS_STORE_ENABLED','Content store','Versioned storage with local search.'],
+  ['CHS_TRACK_ENABLED','Point tracking','Track points through video.'],
+  ['CHS_IMAGE_ENABLED','Image generation','FLUX.2 klein. Needs extra GPU memory next to Clef.'],
+  ['CHS_HA_ENABLED','Home Assistant','Lights and switches from your Home Assistant.'],
+  ['CHS_AMARAN_ENABLED','Amaran lights','Aputure lights through Amaran Desktop.'],
+];
+let S = null, step = 0, seen = new Set(), cursor = 0, polling = null, lastJob = null, checks = null;
+
+const $ = (id) => document.getElementById(id);
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return e;
+}
+async function api(path, body) {
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'x-onboard-token': TOKEN, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+const val = (k) => (S.values[k] ?? '');
+const on = (k) => val(k) === 'true';
+async function save(values) { try { S = await api('/api/env', { values }); } catch (e) { alert(e.message); } }
+
+// -------- jobs (installers, the test start): one at a time, log polled
+async function startJob(name) {
+  cursor = 0; $('log').textContent = ''; $('log').hidden = false; lastJob = null;
+  try { await api('/api/job', { name }); } catch (e) { alert(e.message); return; }
+  lastJob = { name, status: 'running', lines: [], result: null }; render();
+  poll();
+}
+function poll() {
+  clearInterval(polling);
+  polling = setInterval(async () => {
+    const j = await api('/api/job?after=' + cursor);
+    cursor = j.total;
+    if (j.lines.length) { const log = $('log'); log.textContent += j.lines.join('\n') + '\n'; log.scrollTop = log.scrollHeight; }
+    const changed = !lastJob || lastJob.status !== j.status || lastJob.name !== j.name;
+    lastJob = j;
+    if (j.status !== 'running') { clearInterval(polling); S = await api('/api/state'); }
+    if (changed || j.status !== 'running') render();
+  }, 1000);
+}
+const running = () => lastJob && lastJob.status === 'running';
+
+// -------- views
+function renderSteps() {
+  const box = $('steps'); box.replaceChildren();
+  STEPS.forEach((name, i) => box.append(h('button', { class: (i === step ? 'on ' : '') + (seen.has(i) && i < step ? 'done' : ''), onclick: () => go(i) }, `${i + 1}. ${name}`)));
+}
+function go(i) { seen.add(step); step = i; render(); }
+function nav(back, next, nextLabel = 'Continue') {
+  return h('div', { class: 'nav' }, back ? h('button', { class: 'b ghost', onclick: () => go(step - 1) }, 'Back') : h('span'),
+    next ? h('button', { class: 'b', onclick: next, disabled: running() }, nextLabel) : h('span'));
+}
+
+function viewCheck() {
+  const list = h('div', {}, h('p', {}, 'Checking this PC…'));
+  if (!checks) api('/api/check').then((c) => { checks = c; render(); });
+  else { list.replaceChildren(...checks.map((c) => h('div', { class: 'row' }, h('span', { class: 'dot ' + (c.ok ? 'ok' : 'warn') }), h('div', { class: 'grow' }, h('b', {}, c.label), h('small', {}, c.detail + (c.ok ? '' : ' — ' + c.hint)))))); }
+  return h('div', {}, h('div', { class: 'card' }, h('h2', {}, 'Is this PC ready?'), h('p', {}, 'Amber items won’t stop you; each one says what it affects.'), list,
+    h('p', { class: 'note' }, 'Settings are saved to ' + S.envFile + '.')), nav(false, () => go(1)));
+}
+
+function field(label, key, opts = {}) {
+  const secret = key in S.secretsSet;
+  const input = opts.options
+    ? h('select', { id: key }, opts.options.map(([v, t]) => h('option', { value: v, selected: val(key) === v }, t)))
+    : h('input', { id: key, type: secret ? 'password' : (opts.type || 'text'), placeholder: secret ? (S.secretsSet[key] ? 'set — leave blank to keep it' : 'not set') : (opts.ph || ''), value: secret ? '' : val(key), autocomplete: 'off' });
+  const gen = opts.gen && h('button', { class: 'b ghost', type: 'button', onclick: () => { const a = new Uint8Array(24); crypto.getRandomValues(a); input.type = 'text'; input.value = [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); } }, 'Generate');
+  return h('label', { class: 'f' }, label, opts.hint && h('span', {}, ' ' + opts.hint), h('div', { class: opts.gen ? 'inline' : '' }, input, gen));
+}
+function collect(keys) {
+  const out = {};
+  for (const k of keys) {
+    const el = $(k); if (!el) continue;
+    const isSecret = k in S.secretsSet;
+    if (isSecret ? el.value !== '' : el.value !== val(k)) out[k] = el.value.trim();
+  }
+  return out;
+}
+function viewSettings() {
+  const keys = ['CHS_PORT', 'CHS_HOST', 'CHS_MOCK', 'CHS_CLEF_QUANTIZATION', 'CHS_API_KEY', 'CHS_ADMIN_KEY', 'CHS_HA_URL', 'CHS_HA_TOKEN'];
+  return h('div', {}, h('div', { class: 'card' }, h('h2', {}, 'Settings'), h('p', {}, 'The basics. Everything else is in .env.'),
+    field('Port', 'CHS_PORT', { type: 'number' }),
+    field('Who can connect', 'CHS_HOST', { options: [['0.0.0.0', 'Other computers on my network (set an API key below)'], ['127.0.0.1', 'This PC only']] }),
+    field('Mock mode', 'CHS_MOCK', { options: [['false', 'Off: use the real models'], ['true', 'On: fake models, no GPU needed']], hint: '(good for trying the console first)' }),
+    field('Clef memory use', 'CHS_CLEF_QUANTIZATION', { options: [['8bit', '8-bit (default for 24 GB cards)'], ['4bit', '4-bit (least memory)'], ['none', 'Full precision (needs the most)']] }),
+    field('API key', 'CHS_API_KEY', { gen: true, hint: '(for other computers; leave empty on a trusted network)' }),
+    field('Admin key', 'CHS_ADMIN_KEY', { gen: true, hint: '(only you; empty = admin actions from this PC only)' }),
+    field('Home Assistant address', 'CHS_HA_URL', { ph: 'http://homeassistant.local:8123', hint: '(optional)' }),
+    field('Home Assistant token', 'CHS_HA_TOKEN', { hint: '(optional)' })),
+    nav(true, async () => { await save(collect(keys)); go(2); }));
+}
+
+function jobStatus(name) {
+  if (lastJob && lastJob.name === name) {
+    if (lastJob.status === 'running') return h('span', { class: 'tag' }, 'running…');
+    if (lastJob.status === 'failed') return h('span', { class: 'tag err' }, 'failed');
+  }
+  return S.installed[name] ? h('span', { class: 'tag ok' }, 'installed') : null;
+}
+function viewServices() {
+  const toggle = (key) => h('input', { type: 'checkbox', checked: on(key), onchange: (e) => save({ [key]: String(e.target.checked) }) });
+  const builtin = BUILTIN.map(([key, name, blurb]) => h('div', { class: 'row' }, toggle(key), h('div', { class: 'grow' }, h('b', {}, name), h('small', {}, blurb))));
+  const modelRow = h('div', { class: 'row' }, h('span', { class: 'dot ' + (S.installed.download ? 'ok' : 'warn') }), h('div', { class: 'grow' }, h('b', {}, 'Clef model'), h('small', {}, 'Optional now: otherwise it downloads the first time the service starts.')),
+    jobStatus('download'), h('button', { class: 'b ghost', disabled: running(), onclick: () => startJob('download') }, 'Download now'));
+  const addons = Object.entries(ADDONS).map(([name, a]) => h('div', { class: 'row' }, toggle(a.key), h('div', { class: 'grow' }, h('b', {}, a.name), h('small', {}, a.blurb)),
+    jobStatus(name), h('button', { class: 'b ghost', disabled: running(), onclick: () => startJob(name) }, S.installed[name] ? 'Reinstall' : 'Install')));
+  const hf = field('Hugging Face token for 3D meshes', 'CHS_MESH_HF_TOKEN', { hint: '(accept the DINOv3 and RMBG-2.0 terms on Hugging Face first)' });
+  return h('div', {}, h('div', { class: 'card' }, h('h2', {}, 'Services'), h('p', {}, 'Tick what should start with CORE. You can switch any of them later in the console.'), builtin, modelRow),
+    h('div', { class: 'card' }, h('h2', {}, 'Add-ons'), h('p', {}, 'These install their own environments. Each can take a long time; you can skip them and run them later (setup-mesh.cmd and friends).'), addons, hf,
+      running() && h('button', { class: 'b ghost', onclick: () => api('/api/job/cancel', {}) }, 'Cancel the running install')),
+    nav(true, async () => { await save(collect(['CHS_MESH_HF_TOKEN'])); go(3); }));
+}
+
+function viewTest() {
+  const j = lastJob && lastJob.name === 'test' ? lastJob : null;
+  const r = j && j.result;
+  let msg = 'Starts CORE with your settings, checks that it answers, then stops it again.';
+  if (j && j.status === 'running') msg = 'Starting… the first start can take a minute.';
+  if (j && j.status === 'done') msg = 'CORE started and answered' + (r && r.status ? ` (status: ${r.status}).` : '.');
+  if (j && j.status === 'failed') msg = 'CORE didn’t answer. The last lines of its log are below; fix the setting or package they name and test again.';
+  return h('div', {}, h('div', { class: 'card' }, h('h2', {}, 'Test start'), h('p', { class: j && j.status === 'failed' ? 'err' : '' }, msg),
+    h('button', { class: 'b', disabled: running(), onclick: () => startJob('test') }, j && j.status !== 'running' ? 'Test again' : 'Start a test'),
+    h('p', { class: 'note' }, 'Skipping is fine: the desktop app starts CORE itself.')), nav(true, () => go(4)));
+}
+
+function viewFinish() {
+  return h('div', {}, h('div', { class: 'card' }, h('h2', {}, 'All set'), h('p', {}, 'Opening CORE starts the desktop app. It starts the server from this install and shows the console. The first launch installs the app’s own packages in a new window.'),
+    h('button', { class: 'b', disabled: running(), onclick: async () => {
+      try { await api('/api/finish', {}); $('view').replaceChildren(h('div', { class: 'card' }, h('h2', {}, 'Opening CORE…'), h('p', {}, 'You can close this tab and the setup window.'))); $('log').hidden = true; }
+      catch (e) { alert(e.message); } } }, 'Open CORE')),
+    nav(true, null));
+}
+
+function render() {
+  if (!S) return;
+  $('banner').replaceChildren(S.dryRun ? h('div', { class: 'banner' }, 'Dry run: nothing is installed, and settings go to ' + S.envFile + '.') : '');
+  renderSteps();
+  const views = [viewCheck, viewSettings, viewServices, viewTest, viewFinish];
+  const active = document.activeElement && document.activeElement.id;
+  $('view').replaceChildren(views[step]());
+  if (active && $(active)) $(active).focus();
+}
+api('/api/state').then((s) => { S = s; render(); }).catch((e) => { $('view').textContent = 'Could not reach the setup script: ' + e.message; });
+</script>
+</body>
+</html>

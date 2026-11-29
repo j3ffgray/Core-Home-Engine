@@ -1,0 +1,16 @@
+{
+  "name": "core-home-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CORE: one process on your PC that hosts several local services (Core Home Engine)",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "setup": "node scripts/onboard/index.js",
+    "setup:mock": "node scripts/onboard/index.js --mock",
+    "setup:preview": "node scripts/onboard/index.js --dry-run",
+    "desktop": "node -e \"require('child_process').spawn(process.platform==='win32'?'cmd.exe':'sh',process.platform==='win32'?['/c','desktop.cmd']:['desktop.sh'],{stdio:'inherit'})\"",
+    "test": "node --test \"scripts/onboard/*.test.js\"",
+    "test:desktop": "npm --prefix desktop test"
+  }
+}
